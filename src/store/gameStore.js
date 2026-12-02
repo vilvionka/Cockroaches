@@ -12,7 +12,7 @@ export const LEVEL_UNLOCK_INFO = {
     image: './tower_silo.png',
     badge: 'НОВОЕ СУПЕРОРУЖИЕ РАЗБЛОКИРОВАНО',
     stats: [
-      { label: 'СТОИМОСТЬ', value: '500 КР.' },
+      { label: 'СТОИМОСТЬ', value: '500 ЕД.' },
       { label: 'ДАЛЬНОСТЬ', value: 'ВСЯ КАРТА' },
       { label: 'ТИП УДАРА', value: 'ТОЧЕЧНЫЙ ЗАЛП' }
     ],
@@ -25,22 +25,49 @@ export const LEVEL_UNLOCK_INFO = {
     image: './tower_mlrs.png',
     badge: 'НОВАЯ АРТИЛЛЕРИЙСКАЯ СИСТЕМА',
     stats: [
-      { label: 'СТОИМОСТЬ', value: '450 КР.' },
+      { label: 'СТОИМОСТЬ', value: '450 ЕД.' },
       { label: 'ЗОНА ОГНЯ', value: '300 – 400 PX' },
       { label: 'ЗАЛП', value: '5 РЕАКТИВНЫХ СНАРЯДОВ' }
     ],
-    description: 'Дальнобойная система залпового огня. Не бьёт вблизи (мёртвая зона до 300 px), но накрывает дорогу каскадом из 5 снарядов (3 вперёд и 2 назад вдоль пути) с микро-задержкой.'
+    description: 'Дальнобойная система залпового огня. Не бьёт вблизи (мёртвая зона до 300 метров), но накрывает дорогу каскадом из 5 снарядов.'
+  },
+  4: {
+    level: 4,
+    type: 'hedgehog',
+    name: 'СИЛОВОЙ ЁЖ',
+    image: './hedgehog.png',
+    badge: 'НОВОЕ ТАКТИЧЕСКОЕ ЗАГРАЖДЕНИЕ',
+    stats: [
+      { label: 'СТОИМОСТЬ', value: '250 ЕД.' },
+      { label: 'ЗАМЕДЛЕНИЕ', value: '-40% СКОРОСТИ' },
+      { label: 'ЛИМИТ / РЕСУРС', value: 'ДО 3 ШТ. (~20 ВРАГОВ)' }
+    ],
+    description: 'Тяжёлое дорожное заграждение. Устанавливается на любой участок трассы без привязки к энергосети и замедляет врагов на 40%. После разрушения можно установить заново.'
+  },
+  5: {
+    level: 5,
+    type: 'airfield',
+    name: 'ШТУРМОВИК',
+    image: './napalm_plane.png',
+    badge: 'НОВАЯ АВИАЦИОННАЯ ПОДДЕРЖКА',
+    stats: [
+      { label: 'СТОИМОСТЬ', value: '650 ЕД.' },
+      { label: 'ЗОНА ОГНЯ', value: '2 КВАДРАТА ТРАССЫ' },
+      { label: 'ГОРЕНИЕ', value: '20 СЕК (200 ЕД/СЕК)' }
+    ],
+    description: 'Тактический штурмовик с напалмовыми баками. Взлетает с площадки, накрывает выбранный квадрат дороги и соседний участок навстречу врагу стеной огня.'
   }
-  // Сюда позже легко добавите 4: { ... } и 5: { ... }
+
 };
 
 export const LEVEL_TOWER_LIMITS = {
   1: { gun: 3, bomb: 4, frost: 2, mlrs: 0 },
   2: { gun: 4, bomb: 4, frost: 2, mlrs: 0 },
   3: { gun: 4, bomb: 5, frost: 2, mlrs: 2 },
-  4: { gun: 4, bomb: 5, frost: 2, mlrs: 3 },
-  5: { gun: 5, bomb: 6, frost: 3, mlrs: 3 } // Задел на 5-й уровень
+  4: { gun: 4, bomb: 5, frost: 2, mlrs: 3, hedgehog: 3 },
+  5: { gun: 4, bomb: 5, frost: 3, mlrs: 3, hedgehog: 3 }
 };
+
 
 export const getMaxTowerLimit = (towerType, currentLevel, bonusTowerLimits = {}) => {
   const levelLimits = LEVEL_TOWER_LIMITS[currentLevel] || LEVEL_TOWER_LIMITS[4];
@@ -292,6 +319,7 @@ export const LEVELS_CONFIG = {
     maxWaves: 10,
     basePoint: { x: 800, y: 270 },
     rocketPad: { x: 690, y: 120 },
+    napalmPad: { x: 690, y: 490 },
     decorations: [
       { id: 'dec_5_1', type: 'obj1', x: 560, y: 150, size: 105 },
       { id: 'dec_5_2', type: 'obj2', x: 150, y: 390, size: 115 }
@@ -331,7 +359,12 @@ export const getShiftedLevelData = (levelNum) => {
     x: dec.x + MAP_OFFSET_X
   }));
 
-  return { paths, basePoint, rocketPad, decorations, maxWaves: cfg.maxWaves };
+  const napalmPad = cfg.napalmPad
+    ? { x: cfg.napalmPad.x + MAP_OFFSET_X, y: cfg.napalmPad.y }
+    : null;
+
+  return { paths, basePoint, rocketPad, napalmPad, decorations, maxWaves: cfg.maxWaves };
+
 };
 
 
@@ -343,6 +376,10 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
   cakeHp: Math.max(30, state.cakeHp), // Минимум 30 HP при возрождении, чтобы был шанс отбиться
   maxCakeHp: state.maxCakeHp || 100,
   score: state.score,
+  hedgehogs: (state.hedgehogs || []).map((h) => ({
+    ...h,
+    hitEnemyIds: [...h.hitEnemyIds]
+  })),
   killedStats: { ...state.killedStats },
   boostsInventory: { ...state.boostsInventory },
   bonusTowerLimits: { ...(state.bonusTowerLimits || { gun: 0, bomb: 0, frost: 0, mlrs: 0 }) },
@@ -352,6 +389,12 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
   }))
 });
 
+
+
+const getWavePrepTimer = (completedLevelWaves = 0) => {
+  const baseSeconds = 15;
+  return (baseSeconds + Math.max(0, completedLevelWaves)) * 60;
+};
 
 
 
@@ -422,6 +465,11 @@ export const useGameStore = create((set, get) => ({
   emergencyTarget: null,
   savedScore: 0,
   unlockedWeaponModal: null,
+  hedgehogs: [],
+  isAimingNapalm: false,
+  napalmStrikes: [], // Активные вылеты штурмовика
+  napalmZones: [],   // Горящие квадраты дороги
+
 
 
 
@@ -613,6 +661,7 @@ export const useGameStore = create((set, get) => ({
       range: 9999,
       size: 60,
       isRocketSilo: true,
+      isTactical: true,
       unlockWave: 1,
       unlockLevel: 2,
     },
@@ -639,6 +688,33 @@ export const useGameStore = create((set, get) => ({
       isAntenna: false,
       baseLimit: 2         // Лимит на 3 уровне: 2 + (3 - 1) = 4 шт. (или поставьте 1, если нужно 3 шт.)
     },
+
+    hedgehog: {
+      type: 'hedgehog',
+      name: 'Силовой ёж',
+      cost: 250,
+      size: 46,
+      maxHp: 20,
+      slowFactor: 0.6, // Замедление на 40% (остаётся 60% скорости)
+      isTactical: true,
+      isHedgehog: true,
+      baseLimit: 3,
+      unlockLevel: 4,
+      unlockWave: 1
+    },
+
+    airfield: {
+      type: 'airfield',
+      name: 'Напалм',
+      cost: 650,
+      range: 9999,
+      size: 64,
+      isAirfield: true,
+      isTactical: true,
+      unlockLevel: 5,
+      unlockWave: 1
+    },
+
 
     // ТРИ ОТДЕЛЬНЫЕ АНТЕННЫ С РАЗНЫМ КОЛИЧЕСТВОМ ПОДКЛЮЧЕНИЙ
     an3: { type: 'an3', name: 'АН-3', cost: 120, range: 250, size: 50, isAntenna: true, maxConnections: 3, unlockWave: 1 },
@@ -827,14 +903,38 @@ export const useGameStore = create((set, get) => ({
     if (towerData?.baseLimit !== undefined) {
       const maxAllowed = getMaxTowerLimit(type, state.currentLevel, state.bonusTowerLimits);
 
-      const builtCount = state.towers.filter((t) => t.type === type).length;
+      const builtCount = towerData.isHedgehog
+        ? state.hedgehogs.length
+        : state.towers.filter((t) => t.type === type).length;
+
       if (builtCount >= maxAllowed) {
         return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
       }
     }
 
 
+    if (type === 'airfield') {
+      const hasAirfield = state.towers.some((t) => t.isAirfield);
+      if (hasAirfield) return { selectedTowerType: null, buildPreview: null, isAimingRocket: false, isAimingNapalm: false };
 
+      const pad = getShiftedLevelData(state.currentLevel).napalmPad;
+      if (!pad || !towerData) return { selectedTowerType: type };
+
+      return {
+        selectedTowerType: type,
+        selectedTowerId: null,
+        isAimingRocket: false,
+        isAimingNapalm: false,
+        buildPreview: {
+          type,
+          x: pad.x,
+          y: pad.y,
+          cost: towerData.cost,
+          range: towerData.range,
+          size: towerData.size
+        }
+      };
+    }
 
     // Если выбрали Ракетную Шахту — сразу показываем её превью на стартовой площадке
     if (type === 'silo') {
@@ -849,6 +949,7 @@ export const useGameStore = create((set, get) => ({
         selectedTowerType: type,
         selectedTowerId: null,
         isAimingRocket: false,
+        isAimingNapalm: false,
         buildPreview: {
           type: type,
           x: pad.x,
@@ -877,6 +978,72 @@ export const useGameStore = create((set, get) => ({
 
     const towerData = towerTypes[selectedTowerType];
     if (gold < towerData.cost) return {};
+
+
+    // Если ставим дорожного Ежа — примагничиваем его прямо к центру ближайшего полотна дороги
+    // Если ставим дорожного Ежа — примагничиваем его прямо к центру ближайшего полотна дороги
+    if (towerData.isHedgehog) {
+      const maxHedgehogs = getMaxTowerLimit('hedgehog', state.currentLevel, state.bonusTowerLimits);
+      if (state.hedgehogs.length >= maxHedgehogs) return {};
+
+
+      let bestRoadX = clickX;
+      let bestRoadY = clickY;
+      let minDist = Infinity;
+
+      for (let path of roadPaths) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const p1 = path[i];
+          const p2 = path[i + 1];
+          const A = clickX - p1.x;
+          const B = clickY - p1.y;
+          const C = p2.x - p1.x;
+          const D = p2.y - p1.y;
+          const lenSq = C * C + D * D;
+          const param = lenSq !== 0 ? Math.max(0, Math.min(1, (A * C + B * D) / lenSq)) : 0;
+          const cx = p1.x + param * C;
+          const cy = p1.y + param * D;
+          const dist = Math.hypot(clickX - cx, clickY - cy);
+          if (dist < minDist) {
+            minDist = dist;
+            bestRoadX = cx;
+            bestRoadY = cy;
+          }
+        }
+      }
+
+      if (minDist > 65) return {};
+
+      return {
+        buildPreview: {
+          type: selectedTowerType,
+          x: bestRoadX,
+          y: bestRoadY,
+          cost: towerData.cost,
+          range: 0,
+          size: towerData.size
+        }
+      };
+    }
+
+
+    if (towerData.isAirfield) {
+      if (state.towers.some((t) => t.isAirfield)) return {};
+      const pad = getShiftedLevelData(state.currentLevel).napalmPad;
+      if (!pad) return {};
+      return {
+        buildPreview: {
+          type: selectedTowerType,
+          x: pad.x,
+          y: pad.y,
+          cost: towerData.cost,
+          range: towerData.range,
+          size: towerData.size
+        }
+      };
+    }
+
+
 
 
     // ЕСЛИ СТРОИМ РАКЕТУ
@@ -958,7 +1125,10 @@ export const useGameStore = create((set, get) => ({
     if (towerData.baseLimit !== undefined) {
       const maxAllowed = getMaxTowerLimit(buildPreview.type, currentLevel, state.bonusTowerLimits);
 
-      const builtCount = towers.filter((t) => t.type === buildPreview.type).length;
+      const builtCount = towerData.isHedgehog
+        ? state.hedgehogs.length
+        : towers.filter((t) => t.type === buildPreview.type).length;
+
       if (builtCount >= maxAllowed) {
         pushErrorText("ЛИМИТ БАШЕН");
         return { buildPreview: null, selectedTowerType: null };
@@ -969,8 +1139,9 @@ export const useGameStore = create((set, get) => ({
 
 
 
+
     // 1. ДЛЯ ВСЕХ, КРОМЕ РАКЕТЫ: Проверяем наличие связи с базой
-    if (!towerData.isRocketSilo) {
+    if (!towerData.isRocketSilo && !towerData.isAirfield && !towerData.isHedgehog) {
       const basePoint = getShiftedLevelData(currentLevel).basePoint;
       const networkGraph = helpers.calculateNetworkGraph(towers, basePoint, towerTypes);
 
@@ -999,7 +1170,48 @@ export const useGameStore = create((set, get) => ({
       parentId = connectionSource.id;
     }
 
-    // 2. ДЛЯ ВСЕХ, КРОМЕ РАКЕТЫ: Проверки геопозиции (база, дороги, пересечения)
+    // Установка дорожного Ежа
+    if (towerData.isHedgehog) {
+      const maxHedgehogs = getMaxTowerLimit('hedgehog', currentLevel, state.bonusTowerLimits);
+      if (state.hedgehogs.length >= maxHedgehogs) {
+        return { buildPreview: null, selectedTowerType: null };
+      }
+
+      if (buildPreview.x < 145 || buildPreview.x > basePoint.x - 95) {
+        pushErrorText("НЕДОПУСТИМАЯ ЗОНА");
+        return {};
+      }
+
+      const tooCloseToOtherHedgehog = state.hedgehogs.some(
+        (h) => Math.hypot(buildPreview.x - h.x, buildPreview.y - h.y) < 42
+      );
+      if (tooCloseToOtherHedgehog) {
+        pushErrorText("РЯДОМ ЕСТЬ ЁЖ");
+        return {};
+      }
+
+      const newHedgehog = {
+        id: Math.random(),
+        x: buildPreview.x,
+        y: buildPreview.y,
+        size: towerData.size,
+        hp: towerData.maxHp,
+        maxHp: towerData.maxHp,
+        slowFactor: towerData.slowFactor,
+        hitEnemyIds: []
+      };
+
+      return {
+        hedgehogs: [...state.hedgehogs, newHedgehog],
+        gold: gold - buildPreview.cost,
+        buildPreview: null,
+        selectedTowerType: null
+      };
+    }
+
+
+
+
     // 2. ДЛЯ ВСЕХ, КРОМЕ РАКЕТЫ: Проверки геопозиции (база, дороги, пересечения)
     if (!towerData.isRocketSilo) {
       const cakePoint = basePoint;
@@ -1073,7 +1285,7 @@ export const useGameStore = create((set, get) => ({
       x: buildPreview.x,
       y: buildPreview.y,
       cooldown: 0,
-      angle: initialAngle,
+      angle: towerData.isAirfield ? Math.PI / 2 : initialAngle,
       level: 1,
       underConstruction: true,
       constructionType: 'build',
@@ -1082,7 +1294,9 @@ export const useGameStore = create((set, get) => ({
       parentId: connectionSource ? connectionSource.id : null,
       isAntenna: towerData.isAntenna,
       isRocketSilo: towerData.isRocketSilo || false,
+      isAirfield: towerData.isAirfield || false,
     };
+
 
 
     return {
@@ -1205,7 +1419,12 @@ export const useGameStore = create((set, get) => ({
           specModifiers.damage = Math.round(t.damage * 2.2);
           specModifiers.minDamage = Math.round(t.minDamage * 2.2);
           specModifiers.maxDamage = Math.round(t.maxDamage * 2.2);
+        } if (specType === 'napalm_inferno') {
+          specModifiers.name = 'Штурмовик "Инферно"'; // +20% к урону и длительности огня
+        } else if (specType === 'napalm_carpet') {
+          specModifiers.name = 'Штурмовик "Ковёр"';   // +1 горящий квадрат (3 квадрата подряд)
         }
+
 
 
 
@@ -1226,6 +1445,131 @@ export const useGameStore = create((set, get) => ({
       gold: gold - specCost
     };
   }),
+
+  enterNapalmAimMode: () => set({ isAimingNapalm: true, isAimingRocket: false, selectedTowerId: null }),
+  cancelNapalmAimMode: () => set({ isAimingNapalm: false }),
+
+  launchNapalmStrike: (targetX, targetY) => set((state) => {
+    const airfield = state.towers.find((t) => t.isAirfield);
+    if (!airfield || airfield.ammoReady <= 0 || airfield.underConstruction) return {};
+
+    const pad = getShiftedLevelData(state.currentLevel).napalmPad;
+    if (!pad) return {};
+
+    // 1. Находим ближайшую точку на трассе и определяем направление движения жуков (вперёд по пути)
+    let bestPath = state.roadPaths;
+    let bestSegIdx = 0;
+    let snapX = targetX;
+    let snapY = targetY;
+    let minDist = Infinity;
+
+    state.roadPaths.forEach((path) => {
+      for (let i = 0; i < path.length - 1; i++) {
+        const p1 = path[i];
+        const p2 = path[i + 1];
+        const A = targetX - p1.x;
+        const B = targetY - p1.y;
+        const C = p2.x - p1.x;
+        const D = p2.y - p1.y;
+        const lenSq = C * C + D * D;
+        const param = lenSq !== 0 ? Math.max(0, Math.min(1, (A * C + B * D) / lenSq)) : 0;
+        const cx = p1.x + param * C;
+        const cy = p1.y + param * D;
+        const d = Math.hypot(targetX - cx, targetY - cy);
+        if (d < minDist) {
+          minDist = d;
+          bestPath = path;
+          bestSegIdx = i;
+          snapX = cx;
+          snapY = cy;
+        }
+      }
+    });
+
+    // Шагаем по ломаной пути НАЗАД (в сторону старта врагов) на 60 px и 120 px,
+    // чтобы горел выбранный квадрат + квадрат(ы) перед ним навстречу рою
+    const stepBackAlongPath = (startX, startY, segIdx, distBack) => {
+      let cx = startX;
+      let cy = startY;
+      let idx = segIdx;
+      let rem = distBack;
+      while (idx >= 0 && rem > 0) {
+        const prevPt = bestPath[idx];
+        const dx = prevPt.x - cx;
+        const dy = prevPt.y - cy;
+        const segLen = Math.hypot(dx, dy);
+        if (segLen >= rem && segLen > 0) {
+          cx += (dx / segLen) * rem;
+          cy += (dy / segLen) * rem;
+          rem = 0;
+        } else {
+          cx = prevPt.x;
+          cy = prevPt.y;
+          rem -= segLen;
+          idx -= 1;
+        }
+      }
+      return { x: cx, y: cy };
+    };
+
+    const sq1 = { x: snapX, y: snapY };
+    const sq2 = stepBackAlongPath(snapX, snapY, bestSegIdx, 60);
+    const squares = [sq1, sq2];
+
+    if (airfield.specialization === 'napalm_carpet') {
+      squares.push(stepBackAlongPath(snapX, snapY, bestSegIdx, 120));
+    }
+
+    // Вектор захода самолёта строго по прямой вдоль выбранного отрезка дороги
+    const segP1 = bestPath[bestSegIdx];
+    const segP2 = bestPath[bestSegIdx + 1] || bestPath[bestSegIdx];
+    let runAngle = Math.atan2(segP2.y - segP1.y, segP2.x - segP1.x);
+    if (segP2.x === segP1.x && segP2.y === segP1.y) runAngle = 0;
+
+    // Расчёт характеристик от уровня башни (+10% урона и +1 сек за уровень; на 5-м спец. +20%)
+    const lvl = airfield.level || 1;
+    const baseTicks = 200; // 20 секунд * 10 тиков в секунду (каждые 0.1 сек)
+    let tickDamage = Math.round(20 * Math.pow(1.1, lvl - 1));
+    let durationFrames = (20 + (lvl - 1)) * 60;
+
+    if (airfield.specialization === 'napalm_inferno') {
+      tickDamage = Math.round(20 * Math.pow(1.1, 3) * 1.2);
+      durationFrames = Math.round(23 * 60 * 1.2);
+    } else if (airfield.specialization === 'napalm_carpet') {
+      tickDamage = Math.round(20 * Math.pow(1.1, 3));
+      durationFrames = 23 * 60;
+    }
+
+    const newStrike = {
+      id: Math.random(),
+      phase: 'takeoff', // 'takeoff' -> 'bombing_run' -> 'return'
+      timer: 0,
+      padX: pad.x,
+      padY: pad.y,
+      x: pad.x,
+      y: pad.y,
+      angle: Math.PI, // На старте носом влево
+      scale: 1,
+      runAngle,
+      targetX: snapX,
+      targetY: snapY,
+      dropped: false,
+      squares,
+      tickDamage,
+      durationFrames
+    };
+
+    const updatedTowers = state.towers.map((t) =>
+      t.isAirfield ? { ...t, ammoReady: 0, chargeTimer: 1500, isAirborne: true } : t
+    );
+
+    return {
+      towers: updatedTowers,
+      napalmStrikes: [...(state.napalmStrikes || []), newStrike],
+      isAimingNapalm: false
+    };
+  }),
+
 
 
 
@@ -1260,11 +1604,11 @@ export const useGameStore = create((set, get) => ({
 
     if (item.boostType === 'gold') {
       newGold += item.value;
-      // Создаем летящий текст, что мы подобрали золото
       state.damageTexts.push({
-        id: Math.random(), x: item.x, y: item.y, text: `+${item.value} 💰`, color: '#FFD700', alpha: 1, timer: 40
+        id: Math.random(), x: item.x, y: item.y, text: `+${item.value} БИО-ЭНЕРГИИ`, color: '#E040FB', alpha: 1, timer: 45
       });
-    } else {
+    }
+    else {
       newInventory[item.boostType] += 1;
       const label = item.boostType === 'damage' ? 'УРОН' : item.boostType === 'fireRate' ? 'СКОРОСТЬ' : 'ДАЛЬНОСТЬ';
       state.damageTexts.push({
@@ -1348,6 +1692,7 @@ export const useGameStore = create((set, get) => ({
       isEmergencyAdOpen: false,
       emergencyTarget: null,
       emergencyCooldown: 0,
+      hedgehogs: [],
       activeHoleIndex: null,
       isUserPaused: false,
       isStoryPaused: false,
@@ -1359,6 +1704,9 @@ export const useGameStore = create((set, get) => ({
       droppedItems: [],
       particles: [],
       flyingRockets: [],
+      isAimingNapalm: false,
+      napalmStrikes: [],
+      napalmZones: [],
       scorches: [],
       bonusTowerLimits: { gun: 0, bomb: 0, frost: 0, mlrs: 0 },
       gold: calculatedGold,
@@ -1405,7 +1753,10 @@ export const useGameStore = create((set, get) => ({
 
     // --- МЕХАНИКА СБРОСА СТВОЛОВ К ДОРОГЕ ПЕРЕД ВОЛНОЙ ---
     const resetTowers = state.towers.map((tower) => {
-      let initialAngle = tower.angle; // дефолт, если что-то пойдет не так
+      if (tower.isAirfield || tower.isRocketSilo) {
+        return tower;
+      }
+      let initialAngle = tower.angle;
       let minDistanceToRoad = Infinity;
 
       // Ищем ближайший отрезок дороги для КОНКРЕТНОЙ башни
@@ -1471,7 +1822,16 @@ export const useGameStore = create((set, get) => ({
       }
     }
 
-    const checkpoint = createWaveCheckpoint(state, nextWaveNumber, nextLevelWaveNumber, resetTowers);
+    // В startWave:
+    const hasCheckpointForThisWave =
+      state.waveCheckpoint &&
+      state.waveCheckpoint.currentLevel === state.currentLevel &&
+      state.waveCheckpoint.levelWaveNumber === nextLevelWaveNumber;
+
+    const checkpoint = hasCheckpointForThisWave
+      ? state.waveCheckpoint
+      : createWaveCheckpoint(state, nextWaveNumber, nextLevelWaveNumber, resetTowers);
+
 
 
     return {
@@ -1512,7 +1872,7 @@ export const useGameStore = create((set, get) => ({
       spawnTimer: 0,
       cakeHp: 100,
       maxCakeHp: 100,
-      waveTimer: 900,
+      waveTimer: getWavePrepTimer(0),
       waveActive: false,
       emergencyStrikeUsed: false, isEmergencyAdOpen: false, emergencyTarget: null, emergencyCooldown: 0,
       gameOver: false,
@@ -1531,7 +1891,11 @@ export const useGameStore = create((set, get) => ({
       droppedItems: [],
       boostsInventory: { damage: 0, fireRate: 0, range: 0 },
       flyingRockets: [],
+      flyingRockets: [],
       isAimingRocket: false,
+      isAimingNapalm: false,
+      napalmStrikes: [],
+      napalmZones: [],
       shieldFlashTimer: 0,
       activeHoleIndex: null,
       levelTransition: false,
@@ -1542,6 +1906,7 @@ export const useGameStore = create((set, get) => ({
       isSupplyDropOpen: true,
       bonusTowerLimits: { gun: 0, bomb: 0, frost: 0, mlrs: 0 },
       selectedTowerId: null,
+      hedgehogs: [],
       decorations: lvlData.decorations,
     };
   }),
@@ -1590,6 +1955,9 @@ export const useGameStore = create((set, get) => ({
 
       // --- ИСПРАВЛЕННЫЙ СБРОС СТВОЛОВ ПО ТАЙМЕРУ ---
       currentTowersState = state.towers.map((tower) => {
+        if (tower.isAirfield || tower.isRocketSilo) {
+          return tower;
+        }
         let initialAngle = tower.angle;
         let minDistanceToRoad = Infinity;
 
@@ -1621,13 +1989,21 @@ export const useGameStore = create((set, get) => ({
       state.emergencyStrikeUsed = false;
       state.emergencyCooldown = 0;
 
-      state.waveCheckpoint = createWaveCheckpoint(
-        state,
-        nextWaveNumber,
-        nextLevelWaveNumber,
-        currentTowersState
-      );
+      const hasCheckpointForThisWave =
+        state.waveCheckpoint &&
+        state.waveCheckpoint.currentLevel === state.currentLevel &&
+        state.waveCheckpoint.levelWaveNumber === nextLevelWaveNumber;
+
+      if (!hasCheckpointForThisWave) {
+        state.waveCheckpoint = createWaveCheckpoint(
+          state,
+          nextWaveNumber,
+          nextLevelWaveNumber,
+          currentTowersState
+        );
+      }
       state.reviveAdsWatched = 0;
+
 
 
       let autoExplosions = [];
@@ -1646,8 +2022,48 @@ export const useGameStore = create((set, get) => ({
       }
       spawnData.explosions = autoExplosions; // 
     }
-
     let currentEnemies = spawnData.enemies;
+
+    // --- ПРОВЕРКА ПРОХОЖДЕНИЯ ЖУКОВ ЧЕРЕЗ ДОРОЖНОГО ЕЖА ---
+    let nextHedgehogs = (state.hedgehogs || []).map((h) => ({
+      ...h,
+      hitEnemyIds: [...h.hitEnemyIds]
+    }));
+
+    if (nextHedgehogs.length > 0) {
+      currentEnemies = currentEnemies.map((enemy) => {
+        let hedgehogSlow = 1;
+
+        nextHedgehogs.forEach((h) => {
+          if (h.hp <= 0) return;
+          const dist = Math.hypot(enemy.x - h.x, enemy.y - h.y);
+          const touchRadius = (h.size + enemy.size) * 0.42;
+
+          if (dist <= touchRadius) {
+            hedgehogSlow = Math.min(hedgehogSlow, h.slowFactor);
+
+            // Списываем 1 единицу прочности (для босса — 5), только при первом касании этого жука
+            if (!h.hitEnemyIds.includes(enemy.id)) {
+              h.hitEnemyIds.push(enemy.id);
+              const wear = enemy.type === 'boss' ? 5 : 1;
+              h.hp = Math.max(0, h.hp - wear);
+            }
+          }
+        });
+
+        return { ...enemy, hedgehogSlowFactor: hedgehogSlow };
+      });
+
+      // Удаляем разрушенных ежей (после 20 жуков ёж исчезает, и его снова можно купить во вкладке ДОПЫ)
+      nextHedgehogs = nextHedgehogs.filter((h) => h.hp > 0);
+    } else {
+      currentEnemies = currentEnemies.map((enemy) =>
+        enemy.hedgehogSlowFactor ? { ...enemy, hedgehogSlowFactor: 1 } : enemy
+      );
+    }
+
+
+
     const movementData = helpers.updateEnemiesMovement(currentEnemies, state.roadPaths, state.cakeHp);
 
     // Применяем такт обновления строительства и бустов к ПРАВИЛЬНОМУ массиву башен
@@ -1667,6 +2083,21 @@ export const useGameStore = create((set, get) => ({
         }
         return tower;
       }
+
+
+      if (tower.isAirfield && !tower.underConstruction) {
+        if (tower.ammoReady === undefined) tower.ammoReady = 0;
+        if (tower.chargeTimer === undefined) tower.chargeTimer = 1500;
+        if (tower.ammoReady < 1) {
+          tower.chargeTimer -= 1;
+          if (tower.chargeTimer <= 0) {
+            tower.ammoReady = 1;
+            tower.chargeTimer = 0;
+          }
+        }
+        return tower;
+      }
+
 
       if (tower.underConstruction) {
         tower.constructionTimer -= 1;
@@ -1847,7 +2278,7 @@ export const useGameStore = create((set, get) => ({
           id: Math.random(),
           x: rocket.targetX,
           y: rocket.targetY,
-          type: 'bomb_blast',
+          type: 'rocket_blast',
           angle: Math.random() * Math.PI * 2,
           currentFrame: 0,
           tickCounter: 0,
@@ -1855,7 +2286,7 @@ export const useGameStore = create((set, get) => ({
           rows: 2,
           totalFrames: 8,
           animSpeed: 5,
-          size: rocket.blastRadius * 2
+          size: Math.round(rocket.blastRadius * 2.1)
         });
 
         nextScorchesList.push({
@@ -1873,8 +2304,176 @@ export const useGameStore = create((set, get) => ({
       return rocket;
     }).filter(r => r !== null);
 
-    // Фильтруем выживших после ракет
-    const finalAliveEnemies = postRocketEnemies.filter(e => e.hp > 0);
+
+
+    // --- ПОЛЁТ ШТУРМОВИКА И СБРОС НАПАЛМА ---
+    let postNapalmEnemies = [...postRocketEnemies];
+    const nextNapalmZones = [...(state.napalmZones || [])];
+    let returnedAirfieldIds = [];
+
+    const nextNapalmStrikes = (state.napalmStrikes || [])
+      .map((strike) => {
+        const s = { ...strike, timer: strike.timer + 1 };
+
+        // Фаза 1: Взлёт с площадки (подъём, разворот в сторону вылета и уход за левый край экрана)
+        if (s.phase === 'takeoff') {
+          if (s.timer <= 35) {
+            // Поднимаемся в воздух (увеличиваем масштаб) и разворачиваемся на 180° (от PI к 0 или к левому краю)
+            s.scale = 1 + (s.timer / 35) * 0.25;
+            s.y -= 0.4;
+          } else {
+            // Улетаем за левый край экрана (x = -80)
+            s.x -= 11;
+            s.angle = Math.PI;
+            if (s.x <= -80) {
+              s.phase = 'bombing_run';
+              s.timer = 0;
+              // Выставляем самолёт на прямую линию захода на расстоянии 520 px перед точкой сброса
+              s.x = s.targetX - Math.cos(s.runAngle) * 520;
+              s.y = s.targetY - Math.sin(s.runAngle) * 520;
+              s.angle = s.runAngle;
+              s.scale = 1.25;
+            }
+          }
+          return s;
+        }
+
+        // Фаза 2: Боевой заход строго по прямой через цель
+        if (s.phase === 'bombing_run') {
+          const speed = 9.5;
+          s.x += Math.cos(s.runAngle) * speed;
+          s.y += Math.sin(s.runAngle) * speed;
+
+          const distToTarget = Math.hypot(s.targetX - s.x, s.targetY - s.y);
+          if (!s.dropped && distToTarget <= 18) {
+            s.dropped = true;
+
+            // Создаём горящие квадраты дороги (60x60 px) с хаотичными мини-очагами
+            s.squares.forEach((sq, sqIdx) => {
+              const subFires = Array.from({ length: 7 }, () => ({
+                ox: (Math.random() - 0.5) * 38,
+                oy: (Math.random() - 0.5) * 38,
+                size: 28 + Math.random() * 14,
+                frameOffset: Math.floor(Math.random() * 8),
+                cycleOffset: Math.floor(Math.random() * 135),
+                animSpeed: 8 + Math.floor(Math.random() * 4)
+              }));
+
+
+              nextNapalmZones.push({
+                id: Math.random() + sqIdx,
+                x: sq.x,
+                y: sq.y,
+                size: 60,
+                timer: s.durationFrames,
+                maxTimer: s.durationFrames,
+                tickDamage: s.tickDamage,
+                damageTickCounter: 0,
+                subFires
+              });
+            });
+
+            // Вспышка взрыва при сбросе баков
+            nextExplosions.push({
+              id: Math.random(),
+              x: s.targetX,
+              y: s.targetY,
+              type: 'bomb_blast',
+              angle: s.runAngle,
+              currentFrame: 0,
+              tickCounter: 0,
+              cols: 4,
+              rows: 2,
+              totalFrames: 8,
+              animSpeed: 4,
+              size: 95
+            });
+          }
+
+          // Когда улетел за пределы холста (920x600) — переходим к возврату на базу
+          if (s.x < -120 || s.x > 1040 || s.y < -120 || s.y > 720) {
+            s.phase = 'return';
+            s.timer = 0;
+            // Заходим со стороны базы (справа) на посадку
+            s.x = 980;
+            s.y = s.padY;
+            s.angle = Math.PI;
+            s.scale = 1.2;
+          }
+          return s;
+        }
+
+        // Фаза 3: Возврат на посадочную площадку и снижение
+        if (s.phase === 'return') {
+          const dx = s.padX - s.x;
+          const dy = s.padY - s.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist <= 8) {
+            returnedAirfieldIds.push(true);
+            return null; // Самолёт сел на площадку
+          }
+
+          const landSpeed = 7.5;
+          s.angle = Math.atan2(dy, dx);
+          s.x += Math.cos(s.angle) * landSpeed;
+          s.y += Math.sin(s.angle) * landSpeed;
+          s.scale = 1 + Math.min(0.2, (dist / 300) * 0.2);
+          return s;
+        }
+
+        return s;
+      })
+      .filter(Boolean);
+
+    // Если самолёт вернулся на площадку — снова отображаем его на земле
+    let towersAfterAirfield = towersData.towers;
+    if (returnedAirfieldIds.length > 0) {
+      towersAfterAirfield = towersAfterAirfield.map((t) =>
+        t.isAirfield ? { ...t, isAirborne: false } : t
+      );
+    }
+
+    // --- ОБСЧЁТ ГОРЯЩИХ КВАДРАТОВ НАПАЛМА И УРОНА КАЖДЫЕ 0.1 СЕК (6 КАДРОВ) ---
+    const activeNapalmZones = nextNapalmZones
+      .map((zone) => {
+        const nextTimer = zone.timer - 1;
+        let nextTickCounter = (zone.damageTickCounter || 0) + 1;
+
+        if (nextTickCounter >= 6) {
+          nextTickCounter = 0;
+          const halfSize = (zone.size || 60) * 0.55;
+
+          postNapalmEnemies = postNapalmEnemies.map((enemy) => {
+            if (
+              Math.abs(enemy.x - zone.x) <= halfSize &&
+              Math.abs(enemy.y - zone.y) <= halfSize
+            ) {
+              combinedDamageTexts.push({
+                id: Math.random(),
+                x: enemy.x + (Math.random() * 14 - 7),
+                y: enemy.y - 14,
+                text: `-${zone.tickDamage}`,
+                color: '#FF6D00',
+                alpha: 1,
+                timer: 24
+              });
+              return { ...enemy, hp: enemy.hp - zone.tickDamage };
+            }
+            return enemy;
+          });
+        }
+
+        return {
+          ...zone,
+          timer: nextTimer,
+          damageTickCounter: nextTickCounter
+        };
+      })
+      .filter((z) => z.timer > 0);
+
+    const finalAliveEnemies = postNapalmEnemies.filter((e) => e.hp > 0);
+
 
 
 
@@ -2002,6 +2601,7 @@ export const useGameStore = create((set, get) => ({
             scorches: nextScorches,
             slimeTrails: finalSlimeTrails,
             shieldFlashTimer: nextShieldFlash,
+            hedgehogs: nextHedgehogs,
             transitionDelayTimer: nextTransitionTimer
           };
         }
@@ -2039,8 +2639,28 @@ export const useGameStore = create((set, get) => ({
         waveActive = false;
         activeHoleIndex = null;
         nextExplosions = nextExplosions.filter(e => e.id !== 'road_hole_effect');
-        waveTimer = 900;
+        waveTimer = getWavePrepTimer(state.levelWaveNumber);
+
+        // Фиксируем чекпоинт ДО того, как игрок начнёт тратить био-энергию на подготовку к следующей волне
+        const upcomingLevelWave = state.levelWaveNumber + 1;
+        const upcomingGlobalWave = state.waveNumber + 1;
+        const prepStateSnapshot = {
+          ...state,
+          gold: combatData.gold,
+          cakeHp: movementData.cakeHp,
+          score: nextScore,
+          hedgehogs: nextHedgehogs,
+          killedStats: nextKilledStats,
+          droppedItems: finalDroppedItems
+        };
+        state.waveCheckpoint = createWaveCheckpoint(
+          prepStateSnapshot,
+          upcomingGlobalWave,
+          upcomingLevelWave,
+          towersData.towers
+        );
       }
+
     }
 
     // =========================================================================
@@ -2057,7 +2677,6 @@ export const useGameStore = create((set, get) => ({
       enemies: finalAliveEnemies,
       cakeHp: movementData.cakeHp,
       gameOver: movementData.gameOver,
-      towers: towersData.towers,
       bullets: combatData.bullets,
       explosions: nextExplosions,
       gold: combatData.gold,
@@ -2068,11 +2687,16 @@ export const useGameStore = create((set, get) => ({
       particles: nextParticles,
       flyingRockets: activeRockets,
       activeHoleIndex,
+      hedgehogs: nextHedgehogs,
       decorations: state.decorations,
       scorches: nextScorches,
       slimeTrails: finalSlimeTrails,
       emergencyCooldown: nextEmergencyCooldown,
-      shieldFlashTimer: nextShieldFlash
+      shieldFlashTimer: nextShieldFlash,
+      towers: towersAfterAirfield,
+      napalmStrikes: nextNapalmStrikes,
+      napalmZones: activeNapalmZones,
+
     };
 
   }),
@@ -2082,7 +2706,9 @@ export const useGameStore = create((set, get) => ({
   })),
 
   restoreWaveCheckpoint: () => set((state) => {
+
     const cp = state.waveCheckpoint;
+
     if (!cp || cp.currentLevel !== state.currentLevel) return {};
 
     // Восстанавливаем состояние перед началом проигранной волны (игрок может сразу нажать «В БОЙ!» или дождаться таймера)
@@ -2111,7 +2737,7 @@ export const useGameStore = create((set, get) => ({
       enemies: [],
       spawnQueue: [],
       spawnTimer: 0,
-      waveTimer: 900, // 15 секунд на перестановку или мгновенный старт кнопкой «В БОЙ!»
+      waveTimer: getWavePrepTimer(Math.max(0, cp.levelWaveNumber - 1)),
       waveActive: false,
       gameOver: false,
       isUserPaused: false,
@@ -2133,6 +2759,10 @@ export const useGameStore = create((set, get) => ({
       selectedTowerType: null,
       buildPreview: null,
       isAimingRocket: false,
+      hedgehogs: (cp.hedgehogs || []).map((h) => ({
+        ...h,
+        hitEnemyIds: [...h.hitEnemyIds]
+      })),
       reviveAdsWatched: 0
     };
   }),

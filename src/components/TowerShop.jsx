@@ -20,6 +20,12 @@ export const TowerShop = () => {
 
   const bonusTowerLimits = useGameStore((state) => state.bonusTowerLimits);
 
+  const hedgehogs = useGameStore((state) => state.hedgehogs || []);
+
+
+  const hasAirfield = towers.some((t) => t.isAirfield);
+
+
 
 
 
@@ -35,7 +41,7 @@ export const TowerShop = () => {
             data-active={activeTab === tab}
             onClick={() => setActiveTab(tab)}
           >
-            {tab === 'weapons' ? 'ОРУЖИЕ' : tab === 'network' ? 'СВЯЗЬ' : 'РАКЕТЫ'}
+            {tab === 'weapons' ? 'ОРУЖИЕ' : tab === 'network' ? 'СВЯЗЬ' : 'ДОПЫ'}
           </button>
         ))}
       </div>
@@ -51,11 +57,12 @@ export const TowerShop = () => {
         {Object.values(towerTypes)
           .filter((tower) => {
             if ((tower.unlockLevel || 1) > currentLevel) return false;
-            if (activeTab === 'weapons') return !tower.isAntenna && !tower.isRocketSilo;
+            if (activeTab === 'weapons') return !tower.isAntenna && !tower.isRocketSilo && !tower.isTactical;
             if (activeTab === 'network') return tower.isAntenna === true;
-            if (activeTab === 'rockets') return tower.isRocketSilo === true;
+            if (activeTab === 'rockets') return tower.isRocketSilo === true || tower.isTactical === true;
             return false;
           })
+
           .map((tower) => {
 
             const nextGlobalWave = waveActive ? waveNumber : waveNumber + 1;
@@ -66,16 +73,26 @@ export const TowerShop = () => {
             const maxAllowed = hasLimit
               ? getMaxTowerLimit(tower.type, currentLevel, bonusTowerLimits)
               : Infinity;
-            const builtCount = hasLimit ? towers.filter((t) => t.type === tower.type).length : 0;
+            const builtCount = hasLimit
+              ? (tower.isHedgehog
+                ? hedgehogs.length
+                : towers.filter((t) => t.type === tower.type).length)
+              : 0;
             const remainingCount = hasLimit ? Math.max(0, maxAllowed - builtCount) : null;
             const isLimitReached = hasLimit && remainingCount <= 0;
-
 
             return (
               <button
                 key={tower.type}
                 onClick={() => selectTowerToBuild(tower.type)}
-                disabled={gold < tower.cost || gameOver || isLocked || isLimitReached || (tower.isRocketSilo && hasSilo)}
+                disabled={
+                  gold < tower.cost ||
+                  gameOver ||
+                  isLocked ||
+                  isLimitReached ||
+                  (tower.isRocketSilo && hasSilo) ||
+                  (tower.isAirfield && hasAirfield)
+                }
                 className={styles.bar_button}
                 data-selected={isSelected}
                 data-locked={isLocked}
@@ -103,7 +120,11 @@ export const TowerShop = () => {
                           ? `./antenna-${tower.type.replace('an', '')}.png`
                           : tower.isRocketSilo
                             ? './tower_silo.png'
-                            : `./tower_${tower.type}.png`
+                            : tower.isAirfield
+                              ? './napalm_plane.png'
+                              : tower.isHedgehog
+                                ? './hedgehog.png'
+                                : `./tower_${tower.type}.png`
                       }
                       alt={tower.name}
                       className={styles.tower_img}
@@ -123,10 +144,13 @@ export const TowerShop = () => {
         <div className={styles.bar_info}>
           {selectedTowerType === 'silo'
             ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!'
-            : 'ℹ️ Кликните рядом с дорогой, но не в плотную к соседней башне, чтобы установить пушку или антенну!'}
+            : selectedTowerType === 'airfield'
+              ? 'ℹ️ Подтвердите размещение штурмовика (✓) на взлётной площадке!'
+              : selectedTowerType === 'hedgehog'
+                ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓), чтобы замедлить врагов на 40%!'
+                : 'ℹ️ Кликните рядом с дорогой, но не в плотную к соседней башне, чтобы установить пушку или антенну!'}
         </div>
       )}
-
     </>
   );
 };

@@ -10,10 +10,12 @@ export const assets = {
   roadStraight: { img: new Image(), loaded: false },
   roadCorner: { img: new Image(), loaded: false },
   roadTJunction: { img: new Image(), loaded: false },
+  hedgehog: { img: new Image(), loaded: false },
   towers: {},
   sprites: {},
   explosions: {},
-  decor: {}
+  decor: {},
+  items: {}
 };
 
 export const loadLevelDecor = (levelNum, onComplete) => {
@@ -98,6 +100,28 @@ export const preloadAllAssets = (onProgress) => {
     register(assets.roadCorner, './road_corner.png');
     register(assets.roadTJunction, './road_t_junction.png');
     register({ img: new Image(), loaded: false }, './supply_box.png');
+    register(assets.hedgehog, './hedgehog.png');
+
+
+    register(assets.towers.airfield = { img: new Image(), loaded: false }, './napalm_plane.png');
+    register(assets.napalmPad = { img: new Image(), loaded: false }, './napalm_pad.png');
+    register(assets.explosions.napalm_fire = { img: new Image(), loaded: false }, './napalm_fire.png');
+
+
+
+    // Иконки бустов и био-энергии (для дороги и орбитальных капсул)
+    const itemIcons = {
+      damage: './boost_damage.png',
+      fireRate: './boost_firerate.png',
+      range: './boost_range.png',
+      gold: './bio_energy.png'
+    };
+
+    Object.entries(itemIcons).forEach(([key, src]) => {
+      assets.items[key] = { img: new Image(), loaded: false };
+      register(assets.items[key], src);
+    });
+
 
 
     ['gun', 'bomb', 'frost', 'mlrs'].forEach((type) => {
@@ -137,6 +161,8 @@ export const preloadAllAssets = (onProgress) => {
     register(assets.explosions.hole_spawn = { img: new Image(), loaded: false }, './hole_spawn.png');
     register(assets.explosions.hole_loop = { img: new Image(), loaded: false }, './black_hole_photo.png');
     register(assets.explosions.bomb_blast = { img: new Image(), loaded: false }, './explosion_bomb.png');
+    register(assets.explosions.rocket_blast = { img: new Image(), loaded: false }, './rocket_blast.png');
+
 
     Object.keys(enemiesMap).forEach((type) => {
       assets.explosions[type] = { img: new Image(), loaded: false };

@@ -2644,3 +2644,26 @@
     transform: scale(1);
   }
 }
+
+.supply_reward_icon_wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 46px;
+  margin: 4px 0;
+}
+
+.supply_reward_single_img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.45));
+}
+
+.supply_reward_multi_img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.4));
+}

@@ -20,9 +20,25 @@ export const TowerControls = () => {
 
   // Флаги типов
   const isRocket = activeTower.isRocketSilo || activeTower.type === 'silo';
+  const isAirfield = activeTower.isAirfield || activeTower.type === 'airfield';
   const isAntenna = activeTower.isAntenna;
   const isMlrs = activeTower.type === 'mlrs';
-  const isStandardGun = !isRocket && !isAntenna;
+  const isStandardGun = !isRocket && !isAirfield && !isAntenna;
+
+
+  // Характеристики напалмового удара
+  let napalmDps = Math.round(200 * Math.pow(1.1, currentLvl - 1));
+  let napalmDuration = 20 + (currentLvl - 1);
+  let napalmSquaresCount = 2;
+
+  if (activeTower.specialization === 'napalm_inferno') {
+    napalmDps = Math.round(200 * Math.pow(1.1, 3) * 1.2);
+    napalmDuration = Math.round(23 * 1.2);
+  } else if (activeTower.specialization === 'napalm_carpet') {
+    napalmDps = Math.round(200 * Math.pow(1.1, 3));
+    napalmDuration = 23;
+    napalmSquaresCount = 3;
+  }
 
 
   // Математика урона ракеты
@@ -88,6 +104,44 @@ export const TowerControls = () => {
           </button>
         </div>
       )}
+
+
+      {isAirfield && (
+        <div className={styles.specs_block}>
+          <div className={styles.spec_row}>
+            <span>Урон огня:</span>
+            <span className={styles.gold_text}>{napalmDps} ед/сек</span>
+          </div>
+          <div className={styles.spec_row}>
+            <span>Длительность:</span>
+            <span className={styles.cyan_text}>{napalmDuration} сек ({napalmSquaresCount} кв.)</span>
+          </div>
+          <div className={styles.spec_row}>
+            <span>Статус борта:</span>
+            <span className={activeTower.ammoReady > 0 ? styles.cyan_text : styles.gold_text}>
+              {activeTower.isAirborne
+                ? 'НА ЗАДАНИИ...'
+                : activeTower.ammoReady > 0
+                  ? 'ГОТОВ К ВЫЛЕТУ'
+                  : 'ЗАПРАВКА...'}
+            </span>
+          </div>
+          {activeTower.ammoReady <= 0 && !activeTower.isAirborne && (
+            <div className={styles.spec_row}>
+              <span>Подготовка:</span>
+              <span>{Math.ceil(activeTower.chargeTimer / 60)} сек</span>
+            </div>
+          )}
+          <button
+            disabled={activeTower.ammoReady <= 0 || activeTower.underConstruction || activeTower.isAirborne}
+            onClick={() => useGameStore.getState().enterNapalmAimMode()}
+            className={styles.launch_tactical_btn}
+          >
+            АВИАУДАР НАПАЛМОМ
+          </button>
+        </div>
+      )}
+
 
       {/* 2. Характеристики обычных пушек */}
       {isStandardGun && (
@@ -176,7 +230,7 @@ export const TowerControls = () => {
       {currentLvl === 4 && !activeTower.underConstruction ? (
         <div className={styles.spec_choice_wrapper}>
           <div className={styles.bar_gun} style={{ color: '#FF9800' }}>
-            ВЫБЕРИТЕ СПЕЦИАЛИЗАЦИЮ ({upgradePrice} кр.):
+            ВЫБЕРИТЕ СПЕЦИАЛИЗАЦИЮ ({upgradePrice} ед.):
           </div>
           {activeTower.type === 'gun' && (
             <div className={styles.spec_buttons_row}>
@@ -239,6 +293,28 @@ export const TowerControls = () => {
               </button>
             </div>
           )}
+
+          {isAirfield && (
+            <div className={styles.spec_buttons_row}>
+              <button
+                onClick={() => useGameStore.getState().specializeTower('napalm_inferno')}
+                disabled={gold < upgradePrice || gameOver}
+                className={styles.spec_select_btn}
+                style={{ borderColor: '#FF5252', color: '#FF5252' }}
+              >
+                ИНФЕРНО<br /><small>Урон и длительность огня +20%</small>
+              </button>
+              <button
+                onClick={() => useGameStore.getState().specializeTower('napalm_carpet')}
+                disabled={gold < upgradePrice || gameOver}
+                className={styles.spec_select_btn}
+                style={{ borderColor: '#FFD700', color: '#FFD700' }}
+              >
+                КОВРОВЫЙ СБРОС<br /><small>Горят 3 квадрата трассы подряд</small>
+              </button>
+            </div>
+          )}
+
 
 
         </div>

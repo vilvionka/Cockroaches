@@ -12,21 +12,24 @@ export const GoldPanel = () => {
   return (
     <div className={styles.bar_gold_panel}>
       <div className={styles.bar_gold_row}>
-        <span className={styles.gold_label}>КРЕДИТЫ</span>
+        <span className={styles.gold_label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <img src="./bio_energy.png" alt="Био-энергия" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
+          БИО-ЭНЕРГИЯ
+        </span>
         <span className={styles.gold_value}>{gold}</span>
       </div>
 
       <div className={styles.boosts_info_bar}>
         <div className={styles.boost_info_item} title="Усилители урона">
-          <span className={styles.boost_dot} style={{ backgroundColor: '#FF5252' }}>D</span>
+          <img src="./boost_damage.png" alt="Урон" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
           <span className={styles.boost_val}>x{boostsInventory.damage}</span>
         </div>
         <div className={styles.boost_info_item} title="Усилители скорострельности">
-          <span className={styles.boost_dot} style={{ backgroundColor: '#FF9800' }}>F</span>
+          <img src="./boost_firerate.png" alt="Скорость" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
           <span className={styles.boost_val}>x{boostsInventory.fireRate}</span>
         </div>
         <div className={styles.boost_info_item} title="Усилители радиуса">
-          <span className={styles.boost_dot} style={{ backgroundColor: '#00e5ff' }}>R</span>
+          <img src="./boost_range.png" alt="Радиус" style={{ width: '18px', height: '18px', objectFit: 'contain' }} />
           <span className={styles.boost_val}>x{boostsInventory.range}</span>
         </div>
       </div>

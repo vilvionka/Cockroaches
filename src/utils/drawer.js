@@ -148,6 +148,7 @@ export const drawTowers = (ctx, towers) => {
   const roadPaths = storeState.roadPaths || [];
 
   safeTowers.forEach((tower) => {
+    if (tower.isAirfield && tower.isAirborne) return;
     const isFocused = tower.id === selectedTowerId;
 
     // 1. Если по башне тапнули — подсвечиваем её зону обстрела
@@ -231,7 +232,7 @@ export const drawTowers = (ctx, towers) => {
 
     if (towerAsset?.loaded) {
       const offsetX = -tower.size / 2;
-      const offsetY = tower.isRocketSilo ? -tower.size / 2 : -tower.size * 0.58;
+      const offsetY = (tower.isRocketSilo || tower.isAirfield) ? -tower.size / 2 : -tower.size * 0.58;
       ctx.drawImage(towerAsset.img, offsetX, offsetY, tower.size, tower.size);
     } else {
       ctx.fillStyle = tower.type === 'bomb' ? '#FF9800' : tower.type === 'frost' ? '#00BCD4' : '#1E88E5';
@@ -383,7 +384,7 @@ export const drawTowers = (ctx, towers) => {
     }
 
     // --- 7. ИНДИКАТОР ЗАРЯДКИ РАКЕТНОЙ ШАХТЫ НАД БАШНЕЙ ---
-    if (tower.isRocketSilo && !tower.underConstruction) {
+    if ((tower.isRocketSilo || tower.isAirfield) && !tower.underConstruction) {
       ctx.save();
       const markerY = tower.y - tower.size / 2 - 24;
       const isReady = (tower.ammoReady || 0) > 0;
@@ -720,55 +721,73 @@ export const drawBuildPreview = (ctx, preview, assets) => {
   ctx.restore();
 
   // 2. Рисуем полупрозрачный спрайт самой башни
+  // 2. Рисуем полупрозрачный спрайт самой башни или дорожного ежа
   ctx.save();
   ctx.translate(preview.x, preview.y);
-  ctx.globalAlpha = 0.55; // Делаем башню полупрозрачной ghost-эффект
+  ctx.globalAlpha = 0.65;
 
-  const towerAsset = assets.towers?.[preview.type];
-  if (towerAsset?.loaded) {
-    ctx.drawImage(
-      towerAsset.img,
-      -preview.size / 2,
-      -preview.size / 2,
-      preview.size,
-      preview.size
-    );
+  if (preview.type === 'hedgehog') {
+    if (assets.hedgehog?.loaded && assets.hedgehog.img.naturalWidth > 0) {
+      ctx.drawImage(
+        assets.hedgehog.img,
+        -preview.size / 2,
+        -preview.size / 2,
+        preview.size,
+        preview.size
+      );
+    } else {
+      ctx.fillStyle = '#FF9800';
+      ctx.fillRect(-preview.size / 2, -preview.size / 2, preview.size, preview.size);
+    }
   } else {
-    // Цветная заглушка
-    ctx.fillStyle = preview.type === 'bomb' ? '#FF9800' : preview.type === 'frost' ? '#00BCD4' : '#1E88E5';
-    ctx.fillRect(-preview.size / 2, -preview.size / 2, preview.size, preview.size);
+    const towerAsset = assets.towers?.[preview.type];
+    if (towerAsset?.loaded) {
+      ctx.drawImage(
+        towerAsset.img,
+        -preview.size / 2,
+        -preview.size / 2,
+        preview.size,
+        preview.size
+      );
+    } else {
+      ctx.fillStyle = preview.type === 'bomb' ? '#FF9800' : preview.type === 'frost' ? '#00BCD4' : '#1E88E5';
+      ctx.fillRect(-preview.size / 2, -preview.size / 2, preview.size, preview.size);
+    }
   }
   ctx.restore();
+
 
   // 3. Маленькие мобильные интерфейсные кнопки подтверждения ПРЯМО НА КАНВАСЕ рядом с башней
   // Рисуем круги-подложки под кнопки (Зеленый "ОК" справа-вверху, Красный "Х" слева-вверху)
   const btnRadius = 14;
+  const btnOffsetY = preview.type === 'airfield' ? -44 : -30;
 
   // Кнопка подтверждения (Галочка)
   ctx.save();
   ctx.beginPath();
-  ctx.arc(preview.x + 30, preview.y - 30, btnRadius, 0, Math.PI * 2);
+  ctx.arc(preview.x + 30, preview.y + btnOffsetY, btnRadius, 0, Math.PI * 2);
   ctx.fillStyle = '#4CAF50';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 12px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('✓', preview.x + 30, preview.y - 30);
+  ctx.fillText('✓', preview.x + 30, preview.y + btnOffsetY);
   ctx.restore();
 
   // Кнопка отмены (Крестик)
   ctx.save();
   ctx.beginPath();
-  ctx.arc(preview.x - 30, preview.y - 30, btnRadius, 0, Math.PI * 2);
+  ctx.arc(preview.x - 30, preview.y + btnOffsetY, btnRadius, 0, Math.PI * 2);
   ctx.fillStyle = '#FF5252';
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 11px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('✕', preview.x - 30, preview.y - 30);
+  ctx.fillText('✕', preview.x - 30, preview.y + btnOffsetY);
   ctx.restore();
+
 };
 
 export const drawDamageTexts = (ctx, damageTexts) => {
@@ -805,59 +824,56 @@ export const drawDamageTexts = (ctx, damageTexts) => {
 
 
 
-// --- ОТРИСОВКА ВЫПАВШИХ ПРЕДМЕТОВ (МОНЕТЫ И БУСТЫ) ---
+// --- ОТРИСОВКА ВЫПАВШИХ ПРЕДМЕТОВ (БИО-ЭНЕРГИЯ И БУСТЫ) ---
 export const drawDroppedItems = (ctx, droppedItems) => {
   if (!droppedItems) return;
 
   droppedItems.forEach((item) => {
     ctx.save();
 
-    // Эффект пульсации (мигание перед исчезновением)
+    // Мигание в последнюю секунду перед исчезновением
     let alpha = 1;
     if (item.timer < 60) {
-      // Последнюю секунду предмет начинает мигать
       alpha = Math.sin(Date.now() / 80) * 0.4 + 0.6;
     }
     ctx.globalAlpha = alpha;
 
-    ctx.beginPath();
-    ctx.arc(item.x, item.y, 12, 0, Math.PI * 2);
+    // Лёгкая плавная пульсация масштаба для заметности на дороге
+    const pulseScale = 1 + Math.sin(Date.now() / 220 + item.id) * 0.06;
+    const iconSize = 30 * pulseScale;
 
-    if (item.boostType === 'gold') {
-      // Красивая золотая монета
-      ctx.fillStyle = '#FFD700';
-      ctx.fill();
-      ctx.strokeStyle = '#B48A00';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const itemAsset = assets.items?.[item.boostType];
 
-      ctx.fillStyle = '#000000';
-      ctx.font = '9px "Orbitron"';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('$', item.x, item.y);
+    if (itemAsset?.loaded && itemAsset.img.naturalWidth > 0) {
+      ctx.shadowColor =
+        item.boostType === 'gold'
+          ? 'rgba(179, 136, 255, 0.85)'
+          : item.boostType === 'damage'
+            ? 'rgba(255, 152, 0, 0.85)'
+            : item.boostType === 'fireRate'
+              ? 'rgba(0, 229, 255, 0.85)'
+              : 'rgba(118, 255, 3, 0.85)';
+      ctx.shadowBlur = 10;
+
+      ctx.drawImage(
+        itemAsset.img,
+        item.x - iconSize / 2,
+        item.y - iconSize / 2,
+        iconSize,
+        iconSize
+      );
     } else {
-      // Игры в стиле киберпанк — неоновые контейнеры бустов
-      ctx.fillStyle = 'rgba(0, 10, 20, 0.8)';
+      // Фолбэк на случай если файл ещё не загружен
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, 12, 0, Math.PI * 2);
+      ctx.fillStyle = item.boostType === 'gold' ? '#B388FF' : '#00E5FF';
       ctx.fill();
-
-      // Цвет обводки зависит от типа буста
-      ctx.strokeStyle = item.boostType === 'damage' ? '#FF5252' : item.boostType === 'fireRate' ? '#FF9800' : '#00E5FF';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Буква буста внутри
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.font = 'bold 9px "Orbitron"';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const letter = item.boostType === 'damage' ? 'D' : item.boostType === 'fireRate' ? 'F' : 'R';
-      ctx.fillText(letter, item.x, item.y);
     }
 
     ctx.restore();
   });
 };
+
 
 // --- КИБЕРПАНК СИСТЕМА ОТРИСОВКИ ЧАСТИЦ (ВСПЫШКИ, ГИЛЬЗЫ, ИНОПЛАНЕТНАЯ КРОВЬ) ---
 export const drawParticles = (ctx, particles) => {
@@ -1461,7 +1477,8 @@ export const drawRocketAim = (ctx, aimPos, isValidTarget, blastRadius = 65) => {
 // --- ПОДСВЕТКА ДОСТУПНЫХ ПОСАДОЧНЫХ ЗОН ВДОЛЬ ДОРОГИ И НА ВНЕШНИХ ИЗГИБАХ ---
 export const drawBuildZones = (ctx, roadPaths, networkGraph, towers, selectedTowerType, buildPreview) => {
   const activeType = buildPreview?.type || selectedTowerType;
-  if (!activeType || activeType === 'silo' || !roadPaths || !networkGraph) return;
+  if (!activeType || activeType === 'silo' || activeType === 'hedgehog' || !roadPaths || !networkGraph) return;
+
 
   const availableNodes = networkGraph.filter(
     (node) => node.isActive && (node.id === 'base' || node.isAntenna) && node.connectedIds.length < node.maxConnections
@@ -1584,6 +1601,225 @@ export const drawBuildZones = (ctx, roadPaths, networkGraph, towers, selectedTow
 };
 
 
+export const drawHedgehogs = (ctx, hedgehogs) => {
+  if (!hedgehogs || hedgehogs.length === 0) return;
+
+  hedgehogs.forEach((h) => {
+    ctx.save();
+
+    // Тень под ежом
+    ctx.beginPath();
+    ctx.arc(h.x + 1, h.y + 2, h.size * 0.44, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.fill();
+
+    // Сам спрайт ежа
+    if (assets.hedgehog?.loaded && assets.hedgehog.img.naturalWidth > 0) {
+      ctx.drawImage(
+        assets.hedgehog.img,
+        h.x - h.size / 2,
+        h.y - h.size / 2,
+        h.size,
+        h.size
+      );
+    } else {
+      ctx.strokeStyle = '#FF9800';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(h.x - 16, h.y - 16);
+      ctx.lineTo(h.x + 16, h.y + 16);
+      ctx.moveTo(h.x + 16, h.y - 16);
+      ctx.lineTo(h.x - 16, h.y + 16);
+      ctx.stroke();
+    }
+
+    // Полоска прочности (ресурса касаний) над ежом
+    const barW = 36;
+    const barH = 4;
+    const barX = h.x - barW / 2;
+    const barY = h.y - h.size / 2 - 8;
+    const ratio = Math.max(0, Math.min(1, h.hp / h.maxHp));
+
+    ctx.fillStyle = 'rgba(4, 10, 18, 0.85)';
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+
+    ctx.fillStyle = ratio > 0.5 ? '#00E5FF' : ratio > 0.25 ? '#FF9800' : '#FF5252';
+    ctx.fillRect(barX, barY, barW * ratio, barH);
+
+    ctx.restore();
+  });
+};
+
+
+// --- ОТРИСОВКА ПОСАДОЧНОЙ ПЛОЩАДКИ ШТУРМОВИКА ---
+export const drawNapalmPad = (ctx, currentLevel, isAirfieldSelected = false) => {
+  const config = LEVELS_CONFIG[currentLevel];
+  if (!config || !config.napalmPad) return;
+
+  const pad = { x: config.napalmPad.x + 120, y: config.napalmPad.y };
+  const padSize = 72;
+
+  if (assets.napalmPad?.loaded) {
+    ctx.drawImage(
+      assets.napalmPad.img,
+      pad.x - padSize / 2,
+      pad.y - padSize / 2,
+      padSize,
+      padSize
+    );
+  }
+
+  if (isAirfieldSelected) {
+    ctx.save();
+    const pulse = Math.sin(Date.now() / 160);
+    const ringRadius = 38 + pulse * 4;
+    const bounceY = pulse * 5;
+
+    ctx.beginPath();
+    ctx.arc(pad.x, pad.y, ringRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 152, 0, 0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = '#FF9800';
+    ctx.shadowBlur = 14;
+    ctx.setLineDash([8, 4]);
+    ctx.stroke();
+
+    const arrowTipY = pad.y - 46 + bounceY;
+    const arrowTopY = arrowTipY - 18;
+
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#FF9800';
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(pad.x - 5, arrowTopY);
+    ctx.lineTo(pad.x + 5, arrowTopY);
+    ctx.lineTo(pad.x + 5, arrowTipY - 8);
+    ctx.lineTo(pad.x + 12, arrowTipY - 8);
+    ctx.lineTo(pad.x, arrowTipY);
+    ctx.lineTo(pad.x - 12, arrowTipY - 8);
+    ctx.lineTo(pad.x - 5, arrowTipY - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = 'bold 10px "Orbitron", Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.lineWidth = 3;
+    ctx.strokeText('ВЗЛЁТНАЯ ПЛОЩАДКА', pad.x, arrowTopY - 4);
+    ctx.fillText('ВЗЛЁТНАЯ ПЛОЩАДКА', pad.x, arrowTopY - 4);
+    ctx.restore();
+  }
+};
+
+// --- ОТРИСОВКА ГОРЯЩИХ КВАДРАТОВ НАПАЛМА (ХАОТИЧНЫЕ МИНИ-ОЧАГИ) ---
+export const drawNapalmZones = (ctx, napalmZones) => {
+  if (!napalmZones || napalmZones.length === 0) return;
+
+  const fireAsset = assets.explosions?.napalm_fire;
+  const nowTick = Math.floor(Date.now() / 16);
+
+  napalmZones.forEach((zone) => {
+    ctx.save();
+    const fadeOut = zone.timer < 90 ? zone.timer / 90 : 1;
+
+    // Лёгкая тлеющая подложка квадрата 60x60
+    ctx.fillStyle = `rgba(255, 87, 34, ${0.18 * fadeOut})`;
+    ctx.fillRect(zone.x - zone.size / 2, zone.y - zone.size / 2, zone.size, zone.size);
+
+    // Хаотичные мини-спрайты пламени (плавно горят, затухают и снова разгораются)
+    (zone.subFires || []).forEach((sf) => {
+      const cycle = (nowTick + sf.cycleOffset) % 135; // Плавный цикл ~2.25 сек
+      // Первые 90 кадров очаг плавно горит, затем на 45 кадров тухнет и вспыхивает снова
+      if (cycle > 90) return;
+
+      const lifeRatio = cycle / 90;
+      const localAlpha = Math.sin(lifeRatio * Math.PI) * fadeOut;
+      if (localAlpha <= 0.05) return;
+
+
+      const fx = zone.x + sf.ox;
+      const fy = zone.y + sf.oy;
+
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, localAlpha * 1.15);
+
+      if (fireAsset?.loaded && fireAsset.img.naturalWidth > 0) {
+        const cols = 4;
+        const rows = 2;
+        const frameW = fireAsset.img.naturalWidth / cols;
+        const frameH = fireAsset.img.naturalHeight / rows;
+        const frameIdx = (Math.floor(cycle / sf.animSpeed) + sf.frameOffset) % 8;
+        const col = frameIdx % cols;
+        const row = Math.floor(frameIdx / cols);
+
+        ctx.drawImage(
+          fireAsset.img,
+          col * frameW,
+          row * frameH,
+          frameW,
+          frameH,
+          fx - sf.size / 2,
+          fy - sf.size / 2,
+          sf.size,
+          sf.size
+        );
+      } else {
+        ctx.fillStyle = 'rgba(255, 111, 0, 0.85)';
+        ctx.beginPath();
+        ctx.arc(fx, fy, sf.size * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    });
+
+    ctx.restore();
+  });
+};
+
+// --- ОТРИСОВКА ЛЕТЯЩЕГО ШТУРМОВИКА ---
+export const drawNapalmStrikes = (ctx, napalmStrikes) => {
+  if (!napalmStrikes || napalmStrikes.length === 0) return;
+
+  const planeAsset = assets.towers?.airfield;
+
+  napalmStrikes.forEach((s) => {
+    ctx.save();
+
+    // Тень самолёта на земле (смещается в зависимости от высоты/масштаба)
+    const altitudeOffset = ((s.scale || 1) - 1) * 90;
+    ctx.save();
+    ctx.translate(s.x + altitudeOffset, s.y + altitudeOffset + 10);
+    ctx.rotate(s.angle);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Сам штурмовик
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+    const drawSize = 68 * (s.scale || 1);
+
+    if (planeAsset?.loaded && planeAsset.img.naturalWidth > 0) {
+      ctx.drawImage(planeAsset.img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    } else {
+      ctx.fillStyle = '#ECEFF1';
+      ctx.beginPath();
+      ctx.moveTo(25, 0);
+      ctx.lineTo(-20, -18);
+      ctx.lineTo(-14, 0);
+      ctx.lineTo(-20, 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  });
+};
 
 
 

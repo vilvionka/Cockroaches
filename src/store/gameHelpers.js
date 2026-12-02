@@ -73,14 +73,14 @@ export const updateEnemiesMovement = (enemies, roadPaths, currentCakeHp) => {
       return { timeLeft, nextTick };
     }).filter(burn => burn.timeLeft > 0);
 
-    // Расчет скорости
-    let currentSpeed = enemy.speed;
+    let currentSpeed = enemy.speed * (enemy.hedgehogSlowFactor || 1);
     let nextSlowTimer = enemy.slowTimer || 0;
 
     if (nextSlowTimer > 0) {
-      currentSpeed = enemy.speed * (enemy.slowFactor || 0.5);
+      currentSpeed *= (enemy.slowFactor || 0.5);
       nextSlowTimer--;
     }
+
 
     // Запоминаем старые координаты перед шагом для расчета пройденного пути
     const oldX = newX;
@@ -161,7 +161,7 @@ export const updateTowersAndShooting = (towers, enemies, bullets, currentParticl
 
 
 
-    if (tower.isAntenna || tower.isRocketSilo || tower.underConstruction) {
+    if (tower.isAntenna || tower.isRocketSilo || tower.underConstruction || tower.isAirfield) {
       return tower;
     }
     // 1. Рассчитываем модификаторы от активных бустов

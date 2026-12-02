@@ -12,6 +12,7 @@ export const GameCanvas = ({ isPaused }) => {
   const mousePosRef = useRef(null);
 
   const isAimingRocket = useGameStore((state) => state.isAimingRocket);
+  const isAimingNapalm = useGameStore((state) => state.isAimingNapalm);
   const buyAndPlaceTower = useGameStore((state) => state.buyAndPlaceTower);
 
 
@@ -105,6 +106,55 @@ export const GameCanvas = ({ isPaused }) => {
       return;
     }
 
+    // --- РЕЖИМ НАВЕДЕНИЯ ШТУРМОВИКА (НАПАЛМ) ---
+    if (state.isAimingNapalm) {
+      if (event.button === 2) {
+        useGameStore.getState().cancelNapalmAimMode();
+        mousePosRef.current = null;
+        return;
+      }
+
+      const clickedAirfield = state.towers.find(
+        (t) => t.isAirfield && Math.hypot(clickX - t.x, clickY - t.y) <= 34
+      );
+      if (clickedAirfield) {
+        useGameStore.getState().cancelNapalmAimMode();
+        mousePosRef.current = null;
+        return;
+      }
+
+      let hitRoad = false;
+      for (let path of state.roadPaths) {
+        if (gameHelpers.checkIsOnRoad(clickX, clickY, path)) {
+          hitRoad = true;
+          break;
+        }
+      }
+
+      if (hitRoad) {
+        useGameStore.getState().launchNapalmStrike(clickX, clickY);
+        mousePosRef.current = null;
+      } else {
+        useGameStore.setState({
+          damageTexts: [
+            ...state.damageTexts,
+            {
+              id: Math.random(),
+              x: clickX,
+              y: clickY - 22,
+              text: 'ЦЕЛЬ ВНЕ ДОРОГИ',
+              color: '#FF5252',
+              isAlert: true,
+              alpha: 1,
+              timer: 110
+            }
+          ]
+        });
+      }
+      return;
+    }
+
+
 
     // 1. Тапнули ли по лежащему на земле предмету?
     const clickedItem = state.droppedItems.find((item) => {
@@ -121,19 +171,21 @@ export const GameCanvas = ({ isPaused }) => {
     if (state.buildPreview) {
       const p = state.buildPreview;
       const btnRadius = 16;
+      const btnOffsetY = p.type === 'airfield' ? -44 : -30;
 
-      const distOk = Math.sqrt((clickX - (p.x + 30)) ** 2 + (clickY - (p.y - 30)) ** 2);
+      const distOk = Math.sqrt((clickX - (p.x + 30)) ** 2 + (clickY - (p.y + btnOffsetY)) ** 2);
       if (distOk <= btnRadius) {
         useGameStore.getState().confirmPlacement();
         return;
       }
 
-      const distCancel = Math.sqrt((clickX - (p.x - 30)) ** 2 + (clickY - (p.y - 30)) ** 2);
+      const distCancel = Math.sqrt((clickX - (p.x - 30)) ** 2 + (clickY - (p.y + btnOffsetY)) ** 2);
       if (distCancel <= btnRadius) {
         useGameStore.getState().cancelPlacement();
         return;
       }
     }
+
 
     // 3. Кликнули ли по уже построенной башне?
     const clickedTower = state.towers.find((t) => {
@@ -213,6 +265,8 @@ export const GameCanvas = ({ isPaused }) => {
 
         drawer.drawScorches(ctx, storeState.scorches);
         drawer.drawSlimeTrails(ctx, storeState.slimeTrails);
+        drawer.drawHedgehogs(ctx, storeState.hedgehogs);
+
 
         const isSiloSelected = storeState.selectedTowerType === 'silo' || storeState.buildPreview?.type === 'silo';
         drawer.drawRocketPad(ctx, storeState.currentLevel, isSiloSelected);
@@ -240,15 +294,40 @@ export const GameCanvas = ({ isPaused }) => {
         drawer.drawCake(ctx, cakePoint, storeState.cakeHp, storeState.maxCakeHp, assets, baseConnectionsCount);
         drawer.drawBaseShield(ctx, cakePoint, storeState.shieldFlashTimer);
 
+        const isAirfieldSelected =
+          storeState.selectedTowerType === 'airfield' ||
+          storeState.buildPreview?.type === 'airfield';
+        drawer.drawNapalmPad(ctx, storeState.currentLevel, isAirfieldSelected);
+        drawer.drawNapalmZones(ctx, storeState.napalmZones);
+
         drawer.drawTowers(ctx, storeState.towers);
         drawer.drawBuildPreview(ctx, storeState.buildPreview, assets);
         drawer.drawDroppedItems(ctx, storeState.droppedItems);
         drawer.drawParticles(ctx, storeState.particles);
 
+
+
+
         drawer.drawEnemies(ctx, storeState.enemies, storeState.roadPaths);
         drawer.drawBullets(ctx, storeState.bullets);
         drawer.drawExplosions(ctx, storeState.explosions);
+        drawer.drawNapalmStrikes(ctx, storeState.napalmStrikes);
+
+        if (storeState.isAimingNapalm) {
+          let isValidRoad = false;
+          if (mousePosRef.current) {
+            for (let path of storeState.roadPaths) {
+              if (gameHelpers.checkIsOnRoad(mousePosRef.current.x, mousePosRef.current.y, path)) {
+                isValidRoad = true;
+                break;
+              }
+            }
+          }
+          drawer.drawRocketAim(ctx, mousePosRef.current, isValidRoad, 55);
+        }
+
         drawer.drawDamageTexts(ctx, storeState.damageTexts);
+
 
         if (storeState.isAimingRocket) {
           let isValidRoad = false;
@@ -295,7 +374,7 @@ export const GameCanvas = ({ isPaused }) => {
           border: '1px solid #3e2723',
           borderRadius: '3px 0 0 3px',
           boxShadow: '0 10px 20px rgba(0,0,0,0.3)',
-          cursor: isAimingRocket ? 'none' : 'pointer',
+          cursor: isAimingRocket || isAimingNapalm ? 'none' : 'pointer',
           display: 'block',
           touchAction: 'none',
           userSelect: 'none',
