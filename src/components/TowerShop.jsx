@@ -143,7 +143,7 @@ export const TowerShop = () => {
       {selectedTowerType && (
         <div className={styles.bar_info}>
           {selectedTowerType === 'silo'
-            ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!'
+            ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!9'
             : selectedTowerType === 'airfield'
               ? 'ℹ️ Подтвердите размещение штурмовика (✓) на взлётной площадке!'
               : selectedTowerType === 'hedgehog'
