@@ -11,6 +11,7 @@ const ENEMY_KEYS_ORDER = [
   { key: 'beetle', fallbackSprite: './beetle.png' },
   { key: 'fly', fallbackSprite: './fly.png' },
   { key: 'rhino', fallbackSprite: './rhino.png' },
+  { key: 'goliaf', fallbackSprite: './goliaf.png' },
   { key: 'boss', fallbackSprite: './queen_cockroach.png' },
 ];
 

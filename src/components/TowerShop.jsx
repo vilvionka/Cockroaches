@@ -25,7 +25,10 @@ export const TowerShop = () => {
 
   const hasAirfield = towers.some((t) => t.isAirfield);
 
+  const hedgehogsBuiltCount = useGameStore((state) => state.hedgehogsBuiltCount || 0);
 
+  const activeMine = useGameStore((state) => state.activeMine);
+  const mineBoughtThisWave = useGameStore((state) => state.mineBoughtThisWave);
 
 
 
@@ -75,7 +78,7 @@ export const TowerShop = () => {
               : Infinity;
             const builtCount = hasLimit
               ? (tower.isHedgehog
-                ? hedgehogs.length
+                ? hedgehogsBuiltCount
                 : towers.filter((t) => t.type === tower.type).length)
               : 0;
             const remainingCount = hasLimit ? Math.max(0, maxAllowed - builtCount) : null;
@@ -91,8 +94,10 @@ export const TowerShop = () => {
                   isLocked ||
                   isLimitReached ||
                   (tower.isRocketSilo && hasSilo) ||
-                  (tower.isAirfield && hasAirfield)
+                  (tower.isAirfield && hasAirfield) ||
+                  (tower.isMine && (Boolean(activeMine) || mineBoughtThisWave))
                 }
+
                 className={styles.bar_button}
                 data-selected={isSelected}
                 data-locked={isLocked}
@@ -124,7 +129,9 @@ export const TowerShop = () => {
                               ? './napalm_plane.png'
                               : tower.isHedgehog
                                 ? './hedgehog.png'
-                                : `./tower_${tower.type}.png`
+                                : tower.isMine
+                                  ? './mine.png'
+                                  : `./tower_${tower.type}.png`
                       }
                       alt={tower.name}
                       className={styles.tower_img}
@@ -146,9 +153,11 @@ export const TowerShop = () => {
             ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!9'
             : selectedTowerType === 'airfield'
               ? 'ℹ️ Подтвердите размещение штурмовика (✓) на взлётной площадке!'
-              : selectedTowerType === 'hedgehog'
-                ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓), чтобы замедлить врагов на 40%!'
-                : 'ℹ️ Кликните рядом с дорогой, но не в плотную к соседней башне, чтобы установить пушку или антенну!'}
+              : selectedTowerType === 'mine'
+                ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓). Подрыв выполняется вручную кнопкой возле базы!'
+                : selectedTowerType === 'hedgehog'
+                  ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓), чтобы замедлить врагов на 40%!'
+                  : 'ℹ️ Кликните рядом с дорогой, но не в плотную к соседней башне, чтобы установить пушку или антенну!'}
         </div>
       )}
     </>

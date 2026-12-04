@@ -56,16 +56,31 @@ export const LEVEL_UNLOCK_INFO = {
       { label: 'ГОРЕНИЕ', value: '20 СЕК (200 ЕД/СЕК)' }
     ],
     description: 'Тактический штурмовик с напалмовыми баками. Взлетает с площадки, накрывает выбранный квадрат дороги и соседний участок навстречу врагу стеной огня.'
+  },
+  6: {
+    level: 6,
+    type: 'mine',
+    name: 'ПРОТИВОТАНКОВАЯ МИНА',
+    image: './mine.png',
+    badge: 'НОВОЕ ТАКТИЧЕСКОЕ ВООРУЖЕНИЕ',
+    stats: [
+      { label: 'СТОИМОСТЬ', value: '500 ЕД.' },
+      { label: 'УРОН ПОДРЫВА', value: '6000 ЕД.' },
+      { label: 'ЛИМИТ', value: '1 ШТ. НА ВОЛНУ' }
+    ],
+    description: 'Мощный фугасный заряд. Устанавливается на любой участок дороги без привязки к сети. Подрывается вручную кнопкой «ДЕТОНАЦИЯ» возле базы (не накапливается между волнами).'
   }
+  ,
 
 };
 
 export const LEVEL_TOWER_LIMITS = {
   1: { gun: 3, bomb: 4, frost: 2, mlrs: 0 },
   2: { gun: 4, bomb: 4, frost: 2, mlrs: 0 },
-  3: { gun: 4, bomb: 5, frost: 2, mlrs: 2 },
-  4: { gun: 4, bomb: 5, frost: 2, mlrs: 3, hedgehog: 3 },
-  5: { gun: 4, bomb: 5, frost: 3, mlrs: 3, hedgehog: 3 }
+  3: { gun: 4, bomb: 4, frost: 2, mlrs: 1 },
+  4: { gun: 4, bomb: 4, frost: 2, mlrs: 2, hedgehog: 2 },
+  5: { gun: 4, bomb: 4, frost: 2, mlrs: 2, hedgehog: 3 },
+  6: { gun: 4, bomb: 5, frost: 2, mlrs: 2, hedgehog: 4 }
 };
 
 
@@ -325,6 +340,75 @@ export const LEVELS_CONFIG = {
       { id: 'dec_5_2', type: 'obj2', x: 150, y: 390, size: 115 }
     ]
   },
+  6: {
+    // Сетка плиток 10x13 (60x60 px каждая) — 3 маршрута, сходящиеся на Т-перекрёстках
+    tileMap: [
+      [null, null, null, null, null, null, null, null, null, null, null, null, null],
+      // Верхний вход (row 1 -> y = 90): доходит до col 3 (x = 210) и спускается на row 4
+      [{ type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 0 }, null, null, null, null, null, null, null, null, null],
+      // Верхняя петля (row 2 -> y = 150): от col 5 (x = 330) до col 7 (x = 450)
+      [null, null, null, { type: 'straight', angle: 90 }, null, { type: 'corner', angle: 270 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 0 }, null, null, null, null, null],
+      // Средний вход (row 3 -> y = 210): доходит до col 2 (x = 150) и спускается на row 4
+      [{ type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 0 }, { type: 'straight', angle: 90 }, null, { type: 'straight', angle: 90 }, null, { type: 'straight', angle: 90 }, null, null, null, null, null],
+      // Главная магистраль (row 4 -> y = 270): слияние на col 3 (x = 210), подъём на петлю на col 5 (x = 330), спуск с петли на col 7 (x = 450) и слияние с низом на col 10 (x = 630)
+      [null, null, { type: 'corner', angle: 180 }, { type: 't_junction', angle: 180 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 90 }, null, { type: 'corner', angle: 180 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 't_junction', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }],
+      [null, null, null, null, null, null, null, null, null, null, { type: 'straight', angle: 90 }, null, null],
+      // Нижний коридор (row 6 -> y = 390): от col 4 (x = 270) до col 10 (x = 630)
+      [null, null, null, null, { type: 'corner', angle: 270 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 90 }, null, null],
+      [null, null, null, null, { type: 'straight', angle: 90 }, null, null, null, null, null, null, null, null],
+      // Нижний вход (row 8 -> y = 510): доходит до col 4 (x = 270)
+      [{ type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'straight', angle: 0 }, { type: 'corner', angle: 90 }, null, null, null, null, null, null, null, null],
+      [null, null, null, null, null, null, null, null, null, null, null, null, null],
+    ],
+
+    // Физические рельсы строго по центрам каждой плитки (без срезания углов)
+    paths: [
+      // Путь 0: Верхний маршрут через петлю
+      [
+        { x: 0, y: 90 },
+        { x: 210, y: 90 },
+        { x: 210, y: 270 },
+        { x: 330, y: 270 },
+        { x: 330, y: 150 },
+        { x: 450, y: 150 },
+        { x: 450, y: 270 },
+        { x: 630, y: 270 },
+        { x: 800, y: 270 }
+      ],
+      // Путь 1: Центральный маршрут (вливается на перекрёстке x = 210, y = 270 и идёт по петле)
+      [
+        { x: 0, y: 210 },
+        { x: 150, y: 210 },
+        { x: 150, y: 270 },
+        { x: 210, y: 270 },
+        { x: 330, y: 270 },
+        { x: 330, y: 150 },
+        { x: 450, y: 150 },
+        { x: 450, y: 270 },
+        { x: 630, y: 270 },
+        { x: 800, y: 270 }
+      ],
+      // Путь 2: Нижний обходной маршрут
+      [
+        { x: 0, y: 510 },
+        { x: 270, y: 510 },
+        { x: 270, y: 390 },
+        { x: 630, y: 390 },
+        { x: 630, y: 270 },
+        { x: 800, y: 270 }
+      ]
+    ],
+
+    maxWaves: 11,
+    basePoint: { x: 800, y: 270 },
+    rocketPad: { x: 690, y: 120 },
+    napalmPad: { x: 690, y: 490 },
+    decorations: [
+      { id: 'dec_6_1', type: 'obj1', x: 560, y: 150, size: 105 },
+      { id: 'dec_6_2', type: 'obj2', x: 150, y: 390, size: 115 }
+    ]
+  },
+
 
 
 
@@ -372,6 +456,7 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
   currentLevel: state.currentLevel,
   waveNumber: waveNum,
   levelWaveNumber: levelWaveNum,
+  hedgehogsBuiltCount: 0,
   gold: state.gold,
   cakeHp: Math.max(30, state.cakeHp), // Минимум 30 HP при возрождении, чтобы был шанс отбиться
   maxCakeHp: state.maxCakeHp || 100,
@@ -381,6 +466,8 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
     hitEnemyIds: [...h.hitEnemyIds]
   })),
   killedStats: { ...state.killedStats },
+  activeMine: state.activeMine ? { ...state.activeMine } : null,
+  mineBoughtThisWave: Boolean(state.mineBoughtThisWave),
   boostsInventory: { ...state.boostsInventory },
   bonusTowerLimits: { ...(state.bonusTowerLimits || { gun: 0, bomb: 0, frost: 0, mlrs: 0 }) },
   towers: towersSnapshot.map((t) => ({
@@ -455,8 +542,10 @@ export const useGameStore = create((set, get) => ({
     beetle: 0,
     rhino: 0,
     fly: 0,
+    goliaf: 0,
     boss: 0
   },
+
   isUserPaused: false,
   isStoryPaused: false,
   isEmergencyAdOpen: false,
@@ -469,6 +558,10 @@ export const useGameStore = create((set, get) => ({
   isAimingNapalm: false,
   napalmStrikes: [], // Активные вылеты штурмовика
   napalmZones: [],   // Горящие квадраты дороги
+
+  activeMine: null,           // Объект установленной на дороге мины { id, x, y, size, damage, blastRadius }
+  mineBoughtThisWave: false,  // Покупалась ли мина в текущей волне (лимит 1 на волну, не копится)
+
 
 
 
@@ -524,7 +617,7 @@ export const useGameStore = create((set, get) => ({
       speed: 0.8,
       hp: 1300,
       maxHp: 1300,
-      size: 55,
+      size: 50,
       damage: 20,
       reward: 50,
       scoreReward: 25,
@@ -533,12 +626,12 @@ export const useGameStore = create((set, get) => ({
       cols: 4,
       rows: 2,
       totalFrames: 8,
-      imgWidth: 1365,
-      imgHeight: 768,
+      imgWidth: 1672,
+      imgHeight: 941,
       animSpeed: 6,
       // Небольшой доворот в радианах для кадров, где панцирь нарисован под углом
-      frameAngles: [0, 0.06, -0.07, 0.03, 0, 0.05, -0.06, 0.02],
-      missChance: 0.07,
+      // frameAngles: [0, 0.06, -0.07, 0.03, 0, 0.05, -0.06, 0.02],
+      // missChance: 0.07,
       name: 'Золотой панцирник',
       description: 'Тяжелый панцирь с большим запасом здоровья. Шанс уклонения от выстрелов — 7%.'
     },
@@ -587,6 +680,29 @@ export const useGameStore = create((set, get) => ({
       name: 'Джаггернаут',
       description: 'Тяжелая броня полностью блокирует обычные пули Пулемета. Пробивается только ББ-патронами, Бомбардой, Заморозкой или ракетами.'
     },
+    goliaf: {
+      type: 'goliaf',
+      speed: 1.2,
+      hp: 2000,
+      maxHp: 2000,
+      size: 55,
+      damage: 30,
+      reward: 80,
+      scoreReward: 65,
+      spritePath: './goliaf.png',
+      bloodColor: '#043d17',
+      cols: 4,
+      rows: 2,
+      totalFrames: 8,
+      imgWidth: 1365,
+      imgHeight: 768,
+      animSpeed: 5,
+      missChance: 0.12,
+      hasStealth: true,
+      name: 'Голиаф',
+      description: 'Маскировочный хищник (12% уклонения). Каждые 3.5–5.5 сек уходит в невидимость, становясь недоступным для прицела турелей. Уязвим для сплэша, ракет, напалма и силовых ежей.'
+    },
+
     boss: {
       type: 'boss',
       speed: 0.6,      // Босс движется медленнее и величественнее
@@ -715,6 +831,20 @@ export const useGameStore = create((set, get) => ({
       unlockWave: 1
     },
 
+    mine: {
+      type: 'mine',
+      name: 'Мина ПТ',
+      cost: 500,
+      size: 44,
+      damage: 6000,
+      blastRadius: 75,
+      isTactical: true,
+      isMine: true,
+      unlockLevel: 6,
+      unlockWave: 1
+    },
+
+
 
     // ТРИ ОТДЕЛЬНЫЕ АНТЕННЫ С РАЗНЫМ КОЛИЧЕСТВОМ ПОДКЛЮЧЕНИЙ
     an3: { type: 'an3', name: 'АН-3', cost: 120, range: 250, size: 50, isAntenna: true, maxConnections: 3, unlockWave: 1 },
@@ -799,7 +929,8 @@ export const useGameStore = create((set, get) => ({
   applySavedLevel: (savedLevel, savedScore = 0) => set(() => {
     const validLevel = LEVELS_CONFIG[savedLevel] ? savedLevel : 1;
     loadLevelDecor(validLevel);
-    const calculatedGold = Math.min(600, validLevel * 150);
+    const calculatedGold = validLevel >= 6 ? 900 : Math.min(600, validLevel * 150);
+
 
     const lvlData = getShiftedLevelData(validLevel);
     return {
@@ -904,7 +1035,7 @@ export const useGameStore = create((set, get) => ({
       const maxAllowed = getMaxTowerLimit(type, state.currentLevel, state.bonusTowerLimits);
 
       const builtCount = towerData.isHedgehog
-        ? state.hedgehogs.length
+        ? state.hedgehogsBuiltCount
         : state.towers.filter((t) => t.type === type).length;
 
       if (builtCount >= maxAllowed) {
@@ -935,6 +1066,13 @@ export const useGameStore = create((set, get) => ({
         }
       };
     }
+
+    if (type === 'mine') {
+      if (state.activeMine || state.mineBoughtThisWave) {
+        return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
+      }
+    }
+
 
     // Если выбрали Ракетную Шахту — сразу показываем её превью на стартовой площадке
     if (type === 'silo') {
@@ -1044,6 +1182,51 @@ export const useGameStore = create((set, get) => ({
     }
 
 
+    // Примагничивание противотанковой мины к полотну дороги
+    if (towerData.isMine) {
+      if (state.activeMine || state.mineBoughtThisWave) return {};
+
+      let bestRoadX = clickX;
+      let bestRoadY = clickY;
+      let minDist = Infinity;
+
+      for (let path of roadPaths) {
+        for (let i = 0; i < path.length - 1; i++) {
+          const p1 = path[i];
+          const p2 = path[i + 1];
+          const A = clickX - p1.x;
+          const B = clickY - p1.y;
+          const C = p2.x - p1.x;
+          const D = p2.y - p1.y;
+          const lenSq = C * C + D * D;
+          const param = lenSq !== 0 ? Math.max(0, Math.min(1, (A * C + B * D) / lenSq)) : 0;
+          const cx = p1.x + param * C;
+          const cy = p1.y + param * D;
+          const dist = Math.hypot(clickX - cx, clickY - cy);
+          if (dist < minDist) {
+            minDist = dist;
+            bestRoadX = cx;
+            bestRoadY = cy;
+          }
+        }
+      }
+
+      if (minDist > 65) return {};
+
+      return {
+        buildPreview: {
+          type: selectedTowerType,
+          x: bestRoadX,
+          y: bestRoadY,
+          cost: towerData.cost,
+          range: towerData.blastRadius,
+          size: towerData.size
+        }
+      };
+    }
+
+
+
 
 
     // ЕСЛИ СТРОИМ РАКЕТУ
@@ -1126,7 +1309,7 @@ export const useGameStore = create((set, get) => ({
       const maxAllowed = getMaxTowerLimit(buildPreview.type, currentLevel, state.bonusTowerLimits);
 
       const builtCount = towerData.isHedgehog
-        ? state.hedgehogs.length
+        ? state.hedgehogsBuiltCount
         : towers.filter((t) => t.type === buildPreview.type).length;
 
       if (builtCount >= maxAllowed) {
@@ -1141,7 +1324,7 @@ export const useGameStore = create((set, get) => ({
 
 
     // 1. ДЛЯ ВСЕХ, КРОМЕ РАКЕТЫ: Проверяем наличие связи с базой
-    if (!towerData.isRocketSilo && !towerData.isAirfield && !towerData.isHedgehog) {
+    if (!towerData.isRocketSilo && !towerData.isAirfield && !towerData.isHedgehog && !towerData.isMine) {
       const basePoint = getShiftedLevelData(currentLevel).basePoint;
       const networkGraph = helpers.calculateNetworkGraph(towers, basePoint, towerTypes);
 
@@ -1203,11 +1386,42 @@ export const useGameStore = create((set, get) => ({
 
       return {
         hedgehogs: [...state.hedgehogs, newHedgehog],
+        hedgehogsBuiltCount: state.hedgehogsBuiltCount + 1,
         gold: gold - buildPreview.cost,
         buildPreview: null,
         selectedTowerType: null
       };
     }
+
+    // Установка противотанковой мины
+    if (towerData.isMine) {
+      if (state.activeMine || state.mineBoughtThisWave) {
+        return { buildPreview: null, selectedTowerType: null };
+      }
+
+      if (buildPreview.x < 145 || buildPreview.x > basePoint.x - 95) {
+        pushErrorText("НЕДОПУСТИМАЯ ЗОНА");
+        return {};
+      }
+
+      const newMine = {
+        id: Math.random(),
+        x: buildPreview.x,
+        y: buildPreview.y,
+        size: towerData.size,
+        damage: towerData.damage || 6000,
+        blastRadius: towerData.blastRadius || 75
+      };
+
+      return {
+        activeMine: newMine,
+        mineBoughtThisWave: true,
+        gold: gold - buildPreview.cost,
+        buildPreview: null,
+        selectedTowerType: null
+      };
+    }
+
 
 
 
@@ -1306,6 +1520,148 @@ export const useGameStore = create((set, get) => ({
       selectedTowerType: null
     };
   }),
+
+
+  detonateMine: () => set((state) => {
+    const mine = state.activeMine;
+    if (!mine) return {};
+
+    const blastRadius = mine.blastRadius || 75;
+    const baseDamage = mine.damage || 6000;
+    const newDamageTexts = [...state.damageTexts];
+    const newExplosions = [...state.explosions];
+    let nextGold = state.gold;
+    let nextScore = state.score;
+    const nextKilledStats = { ...state.killedStats };
+    const spawnedChildren = [];
+
+    const updatedEnemies = state.enemies.map((enemy) => {
+      const dist = Math.hypot(enemy.x - mine.x, enemy.y - mine.y);
+      if (dist > blastRadius) return enemy;
+
+      const resistMul = enemy.splashResist ? (1 - enemy.splashResist) : 1;
+      const finalDmg = Math.round(baseDamage * resistMul);
+      const nextHp = enemy.hp - finalDmg;
+
+      newDamageTexts.push({
+        id: Math.random(),
+        x: enemy.x + (Math.random() * 14 - 7),
+        y: enemy.y - 16,
+        text: `-${finalDmg}`,
+        color: '#FF3D00',
+        isCrit: true,
+        alpha: 1,
+        timer: 45
+      });
+
+      if (nextHp <= 0 && !enemy.rewardGiven) {
+        nextGold += enemy.reward || 0;
+        if (!enemy.scoreGiven) {
+          nextScore += state.enemyTypes[enemy.type]?.scoreReward || 10;
+          if (nextKilledStats[enemy.type] !== undefined) {
+            nextKilledStats[enemy.type] += 1;
+          }
+        }
+
+        // Если миной подорвана Королева Улья — выпускаем 2 жуков её вида
+        if (enemy.type === 'boss' && enemy.bossSpeciesSource) {
+          const childType = enemy.bossSpeciesSource;
+          const baseChildTemplate = state.enemyTypes[childType];
+          const levelBaseDifficulty = 1 + ((state.currentLevel || 1) - 1) * 0.35;
+          const levelGrowthRate = 0.10 + ((state.currentLevel || 1) - 1) * 0.02;
+          const currentLvlWave = Math.max(0, (state.levelWaveNumber || 1) - 1);
+          const difficultyMultiplier = +(levelBaseDifficulty + currentLvlWave * levelGrowthRate).toFixed(2);
+          const childHp = Math.round(baseChildTemplate.hp * difficultyMultiplier);
+
+          for (let k = 0; k < 2; k++) {
+            spawnedChildren.push({
+              ...baseChildTemplate,
+              id: Math.random() + Date.now() + k,
+              x: enemy.x + (Math.random() * 30 - 15),
+              y: enemy.y + (Math.random() * 30 - 15),
+              hp: childHp,
+              maxHp: childHp,
+              reward: baseChildTemplate.reward,
+              assignedPathIndex: enemy.assignedPathIndex,
+              currentPointIndex: enemy.currentPointIndex,
+              currentFrame: 0,
+              tickCounter: 0,
+              speed: baseChildTemplate.speed * 1.2
+            });
+          }
+        }
+
+        const expType = enemy.type === 'boss' ? enemy.bossSpeciesSource : enemy.type;
+        newExplosions.push({
+          id: Math.random(),
+          x: enemy.x,
+          y: enemy.y,
+          type: expType,
+          angle: 0,
+          currentFrame: 0,
+          tickCounter: 0,
+          cols: 4,
+          rows: 2,
+          totalFrames: 8,
+          animSpeed: 8,
+          size: enemy.size
+        });
+      }
+
+      return {
+        ...enemy,
+        hp: nextHp,
+        rewardGiven: nextHp <= 0 ? true : enemy.rewardGiven,
+        scoreGiven: nextHp <= 0 ? true : enemy.scoreGiven
+      };
+    });
+
+    const survivingEnemies = [
+      ...updatedEnemies.filter((e) => e.hp > 0),
+      ...spawnedChildren
+    ];
+
+    // Анимация мощного взрыва и кратер на месте мины
+    newExplosions.push({
+      id: Math.random(),
+      x: mine.x,
+      y: mine.y,
+      type: 'rocket_blast',
+      angle: Math.random() * Math.PI * 2,
+      currentFrame: 0,
+      tickCounter: 0,
+      cols: 4,
+      rows: 2,
+      totalFrames: 8,
+      animSpeed: 5,
+      size: Math.round(blastRadius * 2.1)
+    });
+
+    const nextScorches = [
+      ...(state.scorches || []),
+      {
+        id: Math.random(),
+        x: mine.x,
+        y: mine.y,
+        size: blastRadius * 0.85,
+        angle: Math.random() * Math.PI * 2,
+        timer: 1800,
+        maxTimer: 1800
+      }
+    ];
+
+    return {
+      activeMine: null,
+      enemies: survivingEnemies,
+      explosions: newExplosions,
+      scorches: nextScorches,
+      damageTexts: newDamageTexts,
+      gold: nextGold,
+      score: nextScore,
+      killedStats: nextKilledStats
+    };
+  }),
+
 
 
 
@@ -1671,7 +2027,7 @@ export const useGameStore = create((set, get) => ({
     // Подгружаем декорации для нового уровня
     loadLevelDecor(nextLvl);
 
-    const calculatedGold = Math.min(600, nextLvl * 150);
+    const calculatedGold = nextLvl >= 6 ? 900 : Math.min(600, nextLvl * 150);
     const currentMaxHp = state.maxCakeHp || 100;
     const healedHp = Math.min(currentMaxHp, state.cakeHp + 25);
 
@@ -1682,10 +2038,13 @@ export const useGameStore = create((set, get) => ({
       levelWaveNumber: 0,
       roadPaths: lvlData.paths,
       basePoint: lvlData.basePoint,
+      hedgehogsBuiltCount: 0,
       towers: [],
       bullets: [],
       enemies: [],
       spawnQueue: [],
+      activeMine: null,
+      mineBoughtThisWave: false,
       unlockedWeaponModal: unlockInfo,
       isSupplyDropOpen: !unlockInfo,
       emergencyStrikeUsed: false,
@@ -1843,6 +2202,7 @@ export const useGameStore = create((set, get) => ({
       spawnTimer: 0,
       waveTimer: 0,
       waveActive: true,
+      mineBoughtThisWave: Boolean(state.activeMine),
       explosions: initialExplosions,
       activeHoleIndex: holeIndex,
       emergencyStrikeUsed: false,
@@ -1858,7 +2218,8 @@ export const useGameStore = create((set, get) => ({
   restartGame: () => set((state) => {
     const startLevel = LEVELS_CONFIG[state.currentLevel] ? state.currentLevel : 1;
     loadLevelDecor(startLevel);
-    const calculatedGold = Math.min(600, startLevel * 150);
+    const calculatedGold = startLevel >= 6 ? 900 : Math.min(600, startLevel * 150);
+
 
     const lvlData = getShiftedLevelData(startLevel);
 
@@ -1873,13 +2234,16 @@ export const useGameStore = create((set, get) => ({
       cakeHp: 100,
       maxCakeHp: 100,
       waveTimer: getWavePrepTimer(0),
+      hedgehogsBuiltCount: 0,
+      activeMine: null,
+      mineBoughtThisWave: false,
       waveActive: false,
       emergencyStrikeUsed: false, isEmergencyAdOpen: false, emergencyTarget: null, emergencyCooldown: 0,
       gameOver: false,
       score: state.savedScore || 0,
       isUserPaused: false,
       isStoryPaused: false,
-      killedStats: { normal: 0, ant: 0, beetle: 0, rhino: 0, fly: 0, boss: 0 },
+      killedStats: { normal: 0, ant: 0, beetle: 0, rhino: 0, fly: 0, boss: 0, goliaf: 0, },
       scorches: [],
       gold: calculatedGold,
       towers: [],
@@ -2020,6 +2384,7 @@ export const useGameStore = create((set, get) => ({
           });
         }
       }
+      state.mineBoughtThisWave = Boolean(state.activeMine);
       spawnData.explosions = autoExplosions; // 
     }
     let currentEnemies = spawnData.enemies;
@@ -2695,6 +3060,7 @@ export const useGameStore = create((set, get) => ({
       shieldFlashTimer: nextShieldFlash,
       towers: towersAfterAirfield,
       napalmStrikes: nextNapalmStrikes,
+      mineBoughtThisWave: state.mineBoughtThisWave,
       napalmZones: activeNapalmZones,
 
     };
@@ -2737,6 +3103,7 @@ export const useGameStore = create((set, get) => ({
       enemies: [],
       spawnQueue: [],
       spawnTimer: 0,
+      hedgehogsBuiltCount: 0,
       waveTimer: getWavePrepTimer(Math.max(0, cp.levelWaveNumber - 1)),
       waveActive: false,
       gameOver: false,
@@ -2759,6 +3126,10 @@ export const useGameStore = create((set, get) => ({
       selectedTowerType: null,
       buildPreview: null,
       isAimingRocket: false,
+      activeMine: null,
+      mineBoughtThisWave: false,
+      activeMine: cp.activeMine ? { ...cp.activeMine } : null,
+      mineBoughtThisWave: Boolean(cp.mineBoughtThisWave),
       hedgehogs: (cp.hedgehogs || []).map((h) => ({
         ...h,
         hitEnemyIds: [...h.hitEnemyIds]

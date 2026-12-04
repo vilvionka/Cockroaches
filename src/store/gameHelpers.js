@@ -106,6 +106,24 @@ export const updateEnemiesMovement = (enemies, roadPaths, currentCakeHp) => {
       nextFrame = (nextFrame + 1) % enemy.totalFrames;
     }
 
+    // --- ЦИКЛ НЕВИДИМОСТИ ГОЛИАФА (3.5 - 5.5 СЕК РАНДОМНО) ---
+    let isInvisible = enemy.isInvisible || false;
+    let stealthTimer = enemy.stealthTimer;
+
+    if (enemy.hasStealth) {
+      if (stealthTimer === undefined) {
+        isInvisible = Math.random() < 0.5;
+        stealthTimer = Math.floor((3.5 + Math.random() * 2.0) * 60);
+      } else {
+        stealthTimer -= 1;
+        if (stealthTimer <= 0) {
+          isInvisible = !isInvisible;
+          stealthTimer = Math.floor((3.5 + Math.random() * 2.0) * 60);
+        }
+      }
+    }
+
+
     // 🎯 СУПЕРОПТИМИЗАЦИЯ: След лапки ставится СТРОГО по пройденному расстоянию
     const movedDistance = Math.sqrt((newX - oldX) ** 2 + (newY - oldY) ** 2);
     let currentDistanceAccumulator = (enemy.distanceAccumulator || 0) + movedDistance;
@@ -138,7 +156,9 @@ export const updateEnemiesMovement = (enemies, roadPaths, currentCakeHp) => {
       currentFrame: nextFrame,
       tickCounter: nextTick,
       slowTimer: nextSlowTimer,
-      distanceAccumulator: currentDistanceAccumulator // Сохраняем накопленный путь
+      isInvisible,
+      stealthTimer,
+      distanceAccumulator: currentDistanceAccumulator
     };
   }).filter(enemy => enemy !== null);
 
@@ -195,7 +215,7 @@ export const updateTowersAndShooting = (towers, enemies, bullets, currentParticl
       // Проверяем, жив ли еще зафиксированный жук
       const lockedEnemy = enemies.find(e => e.id === tower.targetEnemyId);
 
-      if (lockedEnemy) {
+      if (lockedEnemy && !lockedEnemy.isInvisible) {
 
         if (tower.type === 'gun' && tower.specialization !== 'ap_ammo' && lockedEnemy.type === 'rhino') targetEnemy = null;
         // Проверяем, находится ли он все еще в радиусе действия башни
@@ -213,11 +233,14 @@ export const updateTowersAndShooting = (towers, enemies, bullets, currentParticl
     if (!targetEnemy) {
       let closestDist = currentMaxRange;
 
-      enemies.forEach((enemy) => {
 
+
+      enemies.forEach((enemy) => {
+        if (enemy.isInvisible) return;
         if (tower.type === 'gun' && tower.specialization !== 'ap_ammo' && enemy.type === 'rhino') {
-          return; // Просто пропускаем этого жука, пулемет его не видит
+          return;
         }
+
 
         const dx = enemy.x - tower.x;
         const dy = enemy.y - tower.y;
@@ -940,7 +963,7 @@ export const generateWaveBlueprint = (waveNumber, enemyTypes, roadPaths, current
 
 
   // Массив видов жуков по уровням: 1 - скаут, 2 - стридер, 3 - панцирник, 4 - пиро-рейнджер, 5 - джаггернаут
-  const levelBossOrder = ['normal', 'ant', 'beetle', 'fly', 'rhino'];
+  const levelBossOrder = ['normal', 'ant', 'beetle', 'fly', 'rhino', 'goliaf'];
   const currentBossSpecies = levelBossOrder[(currentLevel - 1) % levelBossOrder.length];
 
 
@@ -966,6 +989,48 @@ export const generateWaveBlueprint = (waveNumber, enemyTypes, roadPaths, current
         else if (rand < 0.65) chosenType = 'beetle';
         else if (rand < 0.82) chosenType = 'fly';
         else chosenType = 'rhino';
+      }
+    } else if (currentLevel >= 6) {
+      if (levelWaveNumber === 0) {
+        // 1-я волна: только первые 3 вида (Скаут, Стридер, Панцирник)
+        if (rand < 0.35) chosenType = 'normal';
+        else if (rand < 0.70) chosenType = 'ant';
+        else chosenType = 'beetle';
+      } else if (levelWaveNumber === 1) {
+        // 2-я волна: добавляем Пиро-рейнджера (fly)
+        if (rand < 0.28) chosenType = 'normal';
+        else if (rand < 0.56) chosenType = 'ant';
+        else if (rand < 0.80) chosenType = 'beetle';
+        else chosenType = 'fly';
+      } else if (levelWaveNumber === 2) {
+        // 3-я волна: добавляем Джаггернаута (rhino)
+        if (rand < 0.22) chosenType = 'normal';
+        else if (rand < 0.46) chosenType = 'ant';
+        else if (rand < 0.68) chosenType = 'beetle';
+        else if (rand < 0.86) chosenType = 'fly';
+        else chosenType = 'rhino';
+      } else {
+        // С 4-й волны (levelWaveNumber >= 3): добавляем Голиафа и плавно наращиваем сложные виды
+        const step = levelWaveNumber - 3; // 0 на 4-й волне, 1 на 5-й и т.д.
+        const goliafChance = Math.min(0.24, 0.10 + step * 0.025);
+        const rhinoChance = Math.min(0.22, 0.14 + step * 0.015);
+        const flyChance = Math.min(0.22, 0.18 + step * 0.01);
+        const beetleChance = 0.20;
+        const antChance = Math.max(0.08, 0.20 - step * 0.02);
+
+        if (rand < goliafChance) {
+          chosenType = 'goliaf';
+        } else if (rand < goliafChance + rhinoChance) {
+          chosenType = 'rhino';
+        } else if (rand < goliafChance + rhinoChance + flyChance) {
+          chosenType = 'fly';
+        } else if (rand < goliafChance + rhinoChance + flyChance + beetleChance) {
+          chosenType = 'beetle';
+        } else if (rand < goliafChance + rhinoChance + flyChance + beetleChance + antChance) {
+          chosenType = 'ant';
+        } else {
+          chosenType = 'normal';
+        }
       }
     } else {
       if (levelWaveNumber === 0 || levelWaveNumber === 1 || levelWaveNumber === 2) {
@@ -994,6 +1059,11 @@ export const generateWaveBlueprint = (waveNumber, enemyTypes, roadPaths, current
     const assignedPathIndex = i % roadPaths.length;
     const shouldSpawnInHole = holeIndex !== null && assignedPathIndex === holePathIndex && i >= totalEnemies / 2;
 
+    const initialInvis = baseEnemy.hasStealth ? Math.random() < 0.5 : false;
+    const initialStealthTimer = baseEnemy.hasStealth
+      ? Math.floor((3.5 + Math.random() * 2.0) * 60)
+      : undefined;
+
     blueprint.push({
       ...baseEnemy,
       hp: scaledHp,
@@ -1001,7 +1071,9 @@ export const generateWaveBlueprint = (waveNumber, enemyTypes, roadPaths, current
       reward: scaledReward,
       delay: delay,
       assignedPathIndex,
-      spawnPointIndex: shouldSpawnInHole ? holeIndex : 0
+      spawnPointIndex: shouldSpawnInHole ? holeIndex : 0,
+      isInvisible: initialInvis,
+      stealthTimer: initialStealthTimer
     });
   }
 

@@ -11,6 +11,7 @@ export const assets = {
   roadCorner: { img: new Image(), loaded: false },
   roadTJunction: { img: new Image(), loaded: false },
   hedgehog: { img: new Image(), loaded: false },
+  mine: { img: new Image(), loaded: false },
   towers: {},
   sprites: {},
   explosions: {},
@@ -101,6 +102,7 @@ export const preloadAllAssets = (onProgress) => {
     register(assets.roadTJunction, './road_t_junction.png');
     register({ img: new Image(), loaded: false }, './supply_box.png');
     register(assets.hedgehog, './hedgehog.png');
+    register(assets.mine, './mine.png');
 
 
     register(assets.towers.airfield = { img: new Image(), loaded: false }, './napalm_plane.png');
@@ -146,7 +148,8 @@ export const preloadAllAssets = (onProgress) => {
       ant: 'ant',
       beetle: 'beetle',
       rhino: 'rhino',
-      fly: 'fly'
+      fly: 'fly',
+      goliaf: 'goliaf'
     };
 
     Object.entries(enemiesMap).forEach(([key, file]) => {

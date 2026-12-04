@@ -204,38 +204,20 @@ export const BattleRadioToast = () => {
     }
   }, [currentLevel, waveActive, levelWaveNumber, spawnQueue.length]);
 
-  // 3. Знакомство с жуками на 1-м уровне с перелётом карточки в кнопку «ВРАГИ»
+  // 3. Знакомство с новыми видами жуков с перелётом карточки в кнопку «ВРАГИ»
   useEffect(() => {
-    if (currentLevel !== 1 || enemies.length === 0) return;
+    if (enemies.length === 0) return;
 
-    if (!seenEnemiesRunRef.current.has('wave1_duo')) {
-      const hasScoutOrAnt = enemies.some((e) => e.type === 'normal' || e.type === 'ant');
-      if (hasScoutOrAnt) {
-        seenEnemiesRunRef.current.add('wave1_duo');
-        seenEnemiesRunRef.current.add('normal');
-        seenEnemiesRunRef.current.add('ant');
+    // На 1-м уровне знакомим со всеми базовыми видами по мере их появления
+    if (currentLevel === 1) {
+      if (!seenEnemiesRunRef.current.has('wave1_duo')) {
+        const hasScoutOrAnt = enemies.some((e) => e.type === 'normal' || e.type === 'ant');
+        if (hasScoutOrAnt) {
+          seenEnemiesRunRef.current.add('wave1_duo');
+          seenEnemiesRunRef.current.add('normal');
+          seenEnemiesRunRef.current.add('ant');
 
-        const intel = ENEMY_INTEL_TOASTS.wave1_duo;
-        showToast(
-          {
-            speaker: 'ai',
-            badge: intel.badge,
-            text: intel.text,
-            alertMode: false
-          },
-          8500,
-          true
-        );
-        return;
-      }
-    }
-
-    const singleTypes = ['beetle', 'fly', 'rhino'];
-    for (const enemyType of singleTypes) {
-      if (!seenEnemiesRunRef.current.has(enemyType) && enemies.some((e) => e.type === enemyType)) {
-        seenEnemiesRunRef.current.add(enemyType);
-        const intel = ENEMY_INTEL_TOASTS[enemyType];
-        if (intel) {
+          const intel = ENEMY_INTEL_TOASTS.wave1_duo;
           showToast(
             {
               speaker: 'ai',
@@ -243,14 +225,58 @@ export const BattleRadioToast = () => {
               text: intel.text,
               alertMode: false
             },
-            5600,
+            8500,
+            true
+          );
+          return;
+        }
+      }
+
+      const level1Types = ['beetle', 'fly', 'rhino'];
+      for (const enemyType of level1Types) {
+        if (!seenEnemiesRunRef.current.has(enemyType) && enemies.some((e) => e.type === enemyType)) {
+          seenEnemiesRunRef.current.add(enemyType);
+          const intel = ENEMY_INTEL_TOASTS[enemyType];
+          if (intel) {
+            showToast(
+              {
+                speaker: 'ai',
+                badge: intel.badge,
+                text: intel.text,
+                alertMode: false
+              },
+              5600,
+              true
+            );
+          }
+          break;
+        }
+      }
+      return;
+    }
+
+    // На 6-м уровне знакомим ТОЛЬКО с Голиафом
+    if (currentLevel === 6 && !seenEnemiesRunRef.current.has('goliaf')) {
+      if (enemies.some((e) => e.type === 'goliaf')) {
+        seenEnemiesRunRef.current.add('goliaf');
+        const intel = ENEMY_INTEL_TOASTS.goliaf;
+        if (intel) {
+          showToast(
+            {
+              speaker: 'ai',
+              badge: intel.badge,
+              text: intel.text,
+              alertMode: true
+            },
+            7500,
             true
           );
         }
-        break;
       }
     }
   }, [currentLevel, enemies]);
+
+
 
   // 4. Тревога при появлении Королевы Улья (босса)
   useEffect(() => {
@@ -268,17 +294,21 @@ export const BattleRadioToast = () => {
         alertMode: true
       },
       5500,
-      currentLevel === 1
+      currentLevel === 1 || currentLevel === 6
+
     );
   }, [hasBossOnField, currentLevel, waveNumber]);
 
   // 5. Умный контроль свободных слотов энергосети
   useEffect(() => {
     const activeType = buildPreview?.type || selectedTowerType;
-    if (!activeType || activeType === 'silo') return;
+    if (!activeType) return;
 
     const towerCfg = towerTypes[activeType];
-    if (!towerCfg) return;
+    if (!towerCfg || towerCfg.isTactical || towerCfg.isRocketSilo || towerCfg.isHedgehog || towerCfg.isAirfield) {
+      return;
+    }
+
 
     const basePoint = getShiftedLevelData(currentLevel).basePoint;
     const graph = calculateNetworkGraph(towers, basePoint, towerTypes);

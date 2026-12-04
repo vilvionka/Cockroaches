@@ -154,6 +154,16 @@ export const GameCanvas = ({ isPaused }) => {
       return;
     }
 
+    // 0. Если установлена мина и нажали на круглую красную кнопку подрыва рядом с базой
+    if (state.activeMine) {
+      const cakePt = getShiftedLevelData(state.currentLevel).basePoint;
+      const btn = drawer.getMineDetonateBtnBounds(cakePt);
+      if (btn && Math.hypot(clickX - btn.cx, clickY - btn.cy) <= btn.radius + 4) {
+        useGameStore.getState().detonateMine();
+        return;
+      }
+    }
+
 
 
     // 1. Тапнули ли по лежащему на земле предмету?
@@ -266,6 +276,8 @@ export const GameCanvas = ({ isPaused }) => {
         drawer.drawScorches(ctx, storeState.scorches);
         drawer.drawSlimeTrails(ctx, storeState.slimeTrails);
         drawer.drawHedgehogs(ctx, storeState.hedgehogs);
+        drawer.drawActiveMine(ctx, storeState.activeMine);
+
 
 
         const isSiloSelected = storeState.selectedTowerType === 'silo' || storeState.buildPreview?.type === 'silo';
@@ -293,6 +305,8 @@ export const GameCanvas = ({ isPaused }) => {
         drawer.drawNetworkConnectionsHud(ctx, graph);
         drawer.drawCake(ctx, cakePoint, storeState.cakeHp, storeState.maxCakeHp, assets, baseConnectionsCount);
         drawer.drawBaseShield(ctx, cakePoint, storeState.shieldFlashTimer);
+        drawer.drawMineDetonateButton(ctx, storeState.activeMine, cakePoint);
+
 
         const isAirfieldSelected =
           storeState.selectedTowerType === 'airfield' ||

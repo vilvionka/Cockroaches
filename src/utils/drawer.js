@@ -485,6 +485,9 @@ export const drawEnemies = (ctx, enemies, roadPaths) => {
 
     // --- 1. БЫСТРАЯ ТЕНЬ ЖУКА ОВАЛОМ (БЕЗ ctx.filter) ---
     ctx.save();
+    if (enemy.isInvisible) {
+      ctx.globalAlpha = 0.28;
+    }
     ctx.translate(enemy.x + 1, enemy.y + 2);
     ctx.rotate(currentAngle + Math.PI / 2);
 
@@ -502,7 +505,11 @@ export const drawEnemies = (ctx, enemies, roadPaths) => {
 
     // --- 2. ОТРИСОВКА САМОГО ЖУКА (ПОВЕРХ ТЕНИ) ---
     ctx.save();
+    if (enemy.isInvisible) {
+      ctx.globalAlpha = 0.28;
+    }
     ctx.translate(enemy.x, enemy.y);
+
     const frameAngleOffset = enemy.frameAngles ? (enemy.frameAngles[enemy.currentFrame] || 0) : 0;
     ctx.rotate(currentAngle + Math.PI / 2 + frameAngleOffset);
 
@@ -533,6 +540,9 @@ export const drawEnemies = (ctx, enemies, roadPaths) => {
 
     // 3. Здоровье жука над ним
     if (enemy.hp < enemy.maxHp) {
+      if (enemy.isInvisible) {
+        ctx.globalAlpha = 0.28;
+      }
       ctx.fillStyle = 'red';
       ctx.fillRect(enemy.x - 15, enemy.y - enemy.size / 2 - 5, 30, 4);
       ctx.fillStyle = 'green';
@@ -726,20 +736,22 @@ export const drawBuildPreview = (ctx, preview, assets) => {
   ctx.translate(preview.x, preview.y);
   ctx.globalAlpha = 0.65;
 
-  if (preview.type === 'hedgehog') {
-    if (assets.hedgehog?.loaded && assets.hedgehog.img.naturalWidth > 0) {
+  if (preview.type === 'hedgehog' || preview.type === 'mine') {
+    const itemAsset = preview.type === 'mine' ? assets.mine : assets.hedgehog;
+    if (itemAsset?.loaded && itemAsset.img.naturalWidth > 0) {
       ctx.drawImage(
-        assets.hedgehog.img,
+        itemAsset.img,
         -preview.size / 2,
         -preview.size / 2,
         preview.size,
         preview.size
       );
     } else {
-      ctx.fillStyle = '#FF9800';
+      ctx.fillStyle = preview.type === 'mine' ? '#FF5252' : '#FF9800';
       ctx.fillRect(-preview.size / 2, -preview.size / 2, preview.size, preview.size);
     }
   } else {
+
     const towerAsset = assets.towers?.[preview.type];
     if (towerAsset?.loaded) {
       ctx.drawImage(
@@ -986,7 +998,11 @@ export const drawNetworkLines = (ctx, networkGraph, buildPreview, selectedTowerT
   });
 
   // 2. Показываем зоны покрытия сразу при выборе башни в магазине ИЛИ при перемещении призрака
-  const showNetworkZones = Boolean(buildPreview || (selectedTowerType && selectedTowerType !== 'silo'));
+  const activeCfg = useGameStore.getState().towerTypes?.[buildPreview?.type || selectedTowerType];
+  const showNetworkZones = Boolean(
+    activeCfg && !activeCfg.isTactical && !activeCfg.isRocketSilo && !activeCfg.isHedgehog && !activeCfg.isAirfield
+  );
+
 
   if (showNetworkZones) {
     ctx.save();
@@ -1477,7 +1493,8 @@ export const drawRocketAim = (ctx, aimPos, isValidTarget, blastRadius = 65) => {
 // --- ПОДСВЕТКА ДОСТУПНЫХ ПОСАДОЧНЫХ ЗОН ВДОЛЬ ДОРОГИ И НА ВНЕШНИХ ИЗГИБАХ ---
 export const drawBuildZones = (ctx, roadPaths, networkGraph, towers, selectedTowerType, buildPreview) => {
   const activeType = buildPreview?.type || selectedTowerType;
-  if (!activeType || activeType === 'silo' || activeType === 'hedgehog' || !roadPaths || !networkGraph) return;
+  if (!activeType || activeType === 'silo' || activeType === 'hedgehog' || activeType === 'mine' || !roadPaths || !networkGraph) return;
+
 
 
   const availableNodes = networkGraph.filter(
@@ -1820,6 +1837,128 @@ export const drawNapalmStrikes = (ctx, napalmStrikes) => {
     ctx.restore();
   });
 };
+
+// --- ОТРИСОВКА УСТАНОВЛЕННОЙ ПРОТИВОТАНКОВОЙ МИНЫ ---
+export const drawActiveMine = (ctx, activeMine) => {
+  if (!activeMine) return;
+
+  ctx.save();
+
+  // Лёгкий пунктирный контур зоны поражения
+  ctx.beginPath();
+  ctx.arc(activeMine.x, activeMine.y, activeMine.blastRadius || 75, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255, 82, 82, 0.08)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 82, 82, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Тень
+  ctx.beginPath();
+  ctx.arc(activeMine.x + 1, activeMine.y + 2, activeMine.size * 0.42, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.fill();
+
+  // Спрайт мины
+  if (assets.mine?.loaded && assets.mine.img.naturalWidth > 0) {
+    ctx.drawImage(
+      assets.mine.img,
+      activeMine.x - activeMine.size / 2,
+      activeMine.y - activeMine.size / 2,
+      activeMine.size,
+      activeMine.size
+    );
+  } else {
+    ctx.fillStyle = '#37474F';
+    ctx.beginPath();
+    ctx.arc(activeMine.x, activeMine.y, activeMine.size * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Пульсирующий красный диод взрывателя в центре
+  const pulse = 0.55 + Math.sin(Date.now() / 140) * 0.45;
+  ctx.beginPath();
+  ctx.arc(activeMine.x, activeMine.y, 4, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255, 23, 68, ${pulse})`;
+  ctx.shadowColor = '#FF1744';
+  ctx.shadowBlur = 10;
+  ctx.fill();
+
+  ctx.restore();
+};
+
+
+// --- КНОПКА РУЧНОГО ПОДРЫВА МИНЫ РЯДОМ С БАЗОЙ (ВПЛОТНУЮ К ПРАВОМУ КРАЮ) ---
+export const getMineDetonateBtnBounds = (cakePoint) => {
+  if (!cakePoint) return null;
+  const radius = 24;
+  // Правый край холста — 920 px (cakePoint.x). Отступаем от края на радиус + 8 px зазора
+  const cx = cakePoint.x - radius - 8; // 920 - 24 - 8 = 888 px (вплотную к правой границе)
+  const cy = cakePoint.y + 108;        // Сразу под корпусом Базы (нижний край базы на y = 345)
+  return { cx, cy, radius };
+};
+
+
+export const drawMineDetonateButton = (ctx, activeMine, cakePoint) => {
+  if (!activeMine || !cakePoint) return;
+
+  const btn = getMineDetonateBtnBounds(cakePoint);
+  if (!btn) return;
+
+  const { cx, cy, radius } = btn;
+  const pulse = 0.75 + Math.sin(Date.now() / 160) * 0.25;
+
+  ctx.save();
+
+  // Внешнее пульсирующее кольцо-ореол
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(255, 82, 82, ${0.45 * pulse})`;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Тёмный металлический ободок корпуса кнопки
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 1.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#121820';
+  ctx.fill();
+
+  // Объёмный красный градиент самой кнопки
+  const grad = ctx.createRadialGradient(cx - 5, cy - 5, 3, cx, cy, radius);
+  grad.addColorStop(0, '#FF8A80');
+  grad.addColorStop(0.35, '#FF1744');
+  grad.addColorStop(1, '#8E0000');
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.shadowColor = 'rgba(255, 23, 68, 0.85)';
+  ctx.shadowBlur = 14 * pulse;
+  ctx.fill();
+
+  // Блик сверху для объёма
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.arc(cx, cy - radius * 0.25, radius * 0.65, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Надпись по центру круга
+  ctx.font = 'bold 8px "Orbitron", Arial';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+  ctx.lineWidth = 2.5;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeText('ВЗРЫВ', cx, cy + 0.5);
+  ctx.fillText('ВЗРЫВ', cx, cy + 0.5);
+
+  ctx.restore();
+};
+
 
 
 
