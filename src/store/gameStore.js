@@ -85,11 +85,22 @@ export const LEVEL_TOWER_LIMITS = {
 
 
 export const getMaxTowerLimit = (towerType, currentLevel, bonusTowerLimits = {}) => {
-  const levelLimits = LEVEL_TOWER_LIMITS[currentLevel] || LEVEL_TOWER_LIMITS[4];
+  const levelLimits = LEVEL_TOWER_LIMITS[currentLevel] || LEVEL_TOWER_LIMITS[6];
   if (levelLimits[towerType] === undefined) return Infinity;
   const bonus = bonusTowerLimits?.[towerType] || 0;
   return levelLimits[towerType] + bonus;
 };
+
+
+export const getRemainingHedgehogs = (state) => {
+  const maxAllowed = getMaxTowerLimit('hedgehog', state.currentLevel, state.bonusTowerLimits);
+  const aliveOnRoad = (state.hedgehogs || []).length;
+  const placedThisWave = state.hedgehogsPlacedThisWave || 0;
+  // Нельзя иметь на дороге больше maxAllowed и нельзя поставить за одну волну больше maxAllowed
+  return Math.max(0, Math.min(maxAllowed - aliveOnRoad, maxAllowed - placedThisWave));
+};
+
+
 
 
 
@@ -456,7 +467,6 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
   currentLevel: state.currentLevel,
   waveNumber: waveNum,
   levelWaveNumber: levelWaveNum,
-  hedgehogsBuiltCount: 0,
   gold: state.gold,
   cakeHp: Math.max(30, state.cakeHp), // Минимум 30 HP при возрождении, чтобы был шанс отбиться
   maxCakeHp: state.maxCakeHp || 100,
@@ -466,14 +476,25 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
     hitEnemyIds: [...h.hitEnemyIds]
   })),
   killedStats: { ...state.killedStats },
+  hedgehogsPlacedThisWave: 0,
   activeMine: state.activeMine ? { ...state.activeMine } : null,
   mineBoughtThisWave: Boolean(state.mineBoughtThisWave),
   boostsInventory: { ...state.boostsInventory },
   bonusTowerLimits: { ...(state.bonusTowerLimits || { gun: 0, bomb: 0, frost: 0, mlrs: 0 }) },
-  towers: towersSnapshot.map((t) => ({
-    ...t,
-    activeBoosts: t.activeBoosts ? { ...t.activeBoosts } : undefined
-  }))
+  towers: towersSnapshot.map((t) => {
+    const cleanTower = {
+      ...t,
+      activeBoosts: t.activeBoosts ? { ...t.activeBoosts } : undefined
+    };
+    // Если башня была в процессе апгрейда на момент старта волны — сбрасываем незавершённую полоску
+    if (cleanTower.underConstruction && cleanTower.constructionType === 'upgrade') {
+      cleanTower.underConstruction = false;
+      delete cleanTower.constructionType;
+      delete cleanTower.constructionTimer;
+      delete cleanTower.maxConstructionTime;
+    }
+    return cleanTower;
+  })
 });
 
 
@@ -555,6 +576,7 @@ export const useGameStore = create((set, get) => ({
   savedScore: 0,
   unlockedWeaponModal: null,
   hedgehogs: [],
+  hedgehogsPlacedThisWave: 0,
   isAimingNapalm: false,
   napalmStrikes: [], // Активные вылеты штурмовика
   napalmZones: [],   // Горящие квадраты дороги
@@ -1031,17 +1053,18 @@ export const useGameStore = create((set, get) => ({
     }
 
     const towerData = state.towerTypes[type];
-    if (towerData?.baseLimit !== undefined) {
+    if (towerData?.isHedgehog) {
+      if (getRemainingHedgehogs(state) <= 0) {
+        return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
+      }
+    } else if (towerData?.baseLimit !== undefined) {
       const maxAllowed = getMaxTowerLimit(type, state.currentLevel, state.bonusTowerLimits);
-
-      const builtCount = towerData.isHedgehog
-        ? state.hedgehogsBuiltCount
-        : state.towers.filter((t) => t.type === type).length;
-
+      const builtCount = state.towers.filter((t) => t.type === type).length;
       if (builtCount >= maxAllowed) {
         return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
       }
     }
+
 
 
     if (type === 'airfield') {
@@ -1072,6 +1095,11 @@ export const useGameStore = create((set, get) => ({
         return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
       }
     }
+
+    if (towerData?.isHedgehog && getRemainingHedgehogs(state) <= 0) {
+      return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
+    }
+
 
 
     // Если выбрали Ракетную Шахту — сразу показываем её превью на стартовой площадке
@@ -1121,8 +1149,9 @@ export const useGameStore = create((set, get) => ({
     // Если ставим дорожного Ежа — примагничиваем его прямо к центру ближайшего полотна дороги
     // Если ставим дорожного Ежа — примагничиваем его прямо к центру ближайшего полотна дороги
     if (towerData.isHedgehog) {
-      const maxHedgehogs = getMaxTowerLimit('hedgehog', state.currentLevel, state.bonusTowerLimits);
-      if (state.hedgehogs.length >= maxHedgehogs) return {};
+
+      if (getRemainingHedgehogs(state) <= 0) return {};
+
 
 
       let bestRoadX = clickX;
@@ -1305,13 +1334,14 @@ export const useGameStore = create((set, get) => ({
       });
     };
 
-    if (towerData.baseLimit !== undefined) {
+    if (towerData.isHedgehog) {
+      if (getRemainingHedgehogs(state) <= 0) {
+        pushErrorText("ЛИМИТ ЕЖЕЙ");
+        return { buildPreview: null, selectedTowerType: null };
+      }
+    } else if (towerData.baseLimit !== undefined) {
       const maxAllowed = getMaxTowerLimit(buildPreview.type, currentLevel, state.bonusTowerLimits);
-
-      const builtCount = towerData.isHedgehog
-        ? state.hedgehogsBuiltCount
-        : towers.filter((t) => t.type === buildPreview.type).length;
-
+      const builtCount = towers.filter((t) => t.type === buildPreview.type).length;
       if (builtCount >= maxAllowed) {
         pushErrorText("ЛИМИТ БАШЕН");
         return { buildPreview: null, selectedTowerType: null };
@@ -1355,10 +1385,10 @@ export const useGameStore = create((set, get) => ({
 
     // Установка дорожного Ежа
     if (towerData.isHedgehog) {
-      const maxHedgehogs = getMaxTowerLimit('hedgehog', currentLevel, state.bonusTowerLimits);
-      if (state.hedgehogs.length >= maxHedgehogs) {
+      if (getRemainingHedgehogs(state) <= 0) {
         return { buildPreview: null, selectedTowerType: null };
       }
+
 
       if (buildPreview.x < 145 || buildPreview.x > basePoint.x - 95) {
         pushErrorText("НЕДОПУСТИМАЯ ЗОНА");
@@ -1386,11 +1416,12 @@ export const useGameStore = create((set, get) => ({
 
       return {
         hedgehogs: [...state.hedgehogs, newHedgehog],
-        hedgehogsBuiltCount: state.hedgehogsBuiltCount + 1,
+        hedgehogsPlacedThisWave: (state.hedgehogsPlacedThisWave || 0) + 1,
         gold: gold - buildPreview.cost,
         buildPreview: null,
         selectedTowerType: null
       };
+
     }
 
     // Установка противотанковой мины
@@ -1748,10 +1779,14 @@ export const useGameStore = create((set, get) => ({
           specModifiers.damage = Math.round(t.damage * 1.3);
           specModifiers.minDamage = Math.round(t.minDamage * 1.3);
           specModifiers.maxDamage = Math.round(t.maxDamage * 1.3);
-        } else if (specType === 'fire_ammo') { // Зажигательные пули
-          specModifiers.name = 'Пулемет (ЗП)';
-          specModifiers.bulletType = 'fire';
-        } else if (specType === 'big_splash') { // Грантомет: урон по площади
+        } else if (specType === 'fire_ammo') { // Увеличение скорости выстрелов и урона
+          specModifiers.name = 'Пулемет (Шквал)';
+          specModifiers.fireRate = Math.max(8, Math.round(t.fireRate * 0.65)); // +54% к скорости стрельбы (13 кадров вместо 20)
+          specModifiers.damage = Math.round(t.damage * 1.2);
+          specModifiers.minDamage = Math.round(t.minDamage * 1.2);
+          specModifiers.maxDamage = Math.round(t.maxDamage * 1.2);
+        }
+        else if (specType === 'big_splash') { // Грантомет: урон по площади
           specModifiers.name = 'Грантомет (АОЕ)';
           specModifiers.splashRadius = Math.round(t.splashRadius * 1.6);
           specModifiers.splashDamage = Math.round(t.splashDamage * 1.5);
@@ -1868,33 +1903,31 @@ export const useGameStore = create((set, get) => ({
       return { x: cx, y: cy };
     };
 
+    // Шагаем по ломаной пути НАЗАД на 60, 120 и 180 px
     const sq1 = { x: snapX, y: snapY };
     const sq2 = stepBackAlongPath(snapX, snapY, bestSegIdx, 60);
     const squares = [sq1, sq2];
 
     if (airfield.specialization === 'napalm_carpet') {
       squares.push(stepBackAlongPath(snapX, snapY, bestSegIdx, 120));
+      squares.push(stepBackAlongPath(snapX, snapY, bestSegIdx, 180));
     }
 
-    // Вектор захода самолёта строго по прямой вдоль выбранного отрезка дороги
-    const segP1 = bestPath[bestSegIdx];
-    const segP2 = bestPath[bestSegIdx + 1] || bestPath[bestSegIdx];
-    let runAngle = Math.atan2(segP2.y - segP1.y, segP2.x - segP1.x);
-    if (segP2.x === segP1.x && segP2.y === segP1.y) runAngle = 0;
-
-    // Расчёт характеристик от уровня башни (+10% урона и +1 сек за уровень; на 5-м спец. +20%)
+    // Расчёт характеристик от уровня башни (+25% урона и +1 сек за уровень)
     const lvl = airfield.level || 1;
-    const baseTicks = 200; // 20 секунд * 10 тиков в секунду (каждые 0.1 сек)
-    let tickDamage = Math.round(20 * Math.pow(1.1, lvl - 1));
+    let tickDamage = Math.round(20 * Math.pow(1.18, lvl - 1));
     let durationFrames = (20 + (lvl - 1)) * 60;
+    let fireSlowFactor = 1;
 
     if (airfield.specialization === 'napalm_inferno') {
-      tickDamage = Math.round(20 * Math.pow(1.1, 3) * 1.2);
-      durationFrames = Math.round(23 * 60 * 1.2);
+      tickDamage = 65; // 650 ед/сек
+      durationFrames = 28 * 60; // 28 сек
+      fireSlowFactor = 0.75; // Замедление в огне на 30%
     } else if (airfield.specialization === 'napalm_carpet') {
-      tickDamage = Math.round(20 * Math.pow(1.1, 3));
-      durationFrames = 23 * 60;
+      tickDamage = 45; // 450 ед/сек на 4 квадрата
+      durationFrames = 25 * 60; // 25 сек
     }
+
 
     const newStrike = {
       id: Math.random(),
@@ -1912,6 +1945,7 @@ export const useGameStore = create((set, get) => ({
       dropped: false,
       squares,
       tickDamage,
+      fireSlowFactor,
       durationFrames
     };
 
@@ -2038,7 +2072,6 @@ export const useGameStore = create((set, get) => ({
       levelWaveNumber: 0,
       roadPaths: lvlData.paths,
       basePoint: lvlData.basePoint,
-      hedgehogsBuiltCount: 0,
       towers: [],
       bullets: [],
       enemies: [],
@@ -2071,6 +2104,7 @@ export const useGameStore = create((set, get) => ({
       gold: calculatedGold,
       decorations: lvlData.decorations,
       cakeHp: healedHp,
+      hedgehogsPlacedThisWave: 0,
       maxCakeHp: currentMaxHp,
     };
 
@@ -2234,7 +2268,6 @@ export const useGameStore = create((set, get) => ({
       cakeHp: 100,
       maxCakeHp: 100,
       waveTimer: getWavePrepTimer(0),
-      hedgehogsBuiltCount: 0,
       activeMine: null,
       mineBoughtThisWave: false,
       waveActive: false,
@@ -2246,6 +2279,7 @@ export const useGameStore = create((set, get) => ({
       killedStats: { normal: 0, ant: 0, beetle: 0, rhino: 0, fly: 0, boss: 0, goliaf: 0, },
       scorches: [],
       gold: calculatedGold,
+      hedgehogsPlacedThisWave: 0,
       towers: [],
       bullets: [],
       explosions: [],
@@ -2733,6 +2767,7 @@ export const useGameStore = create((set, get) => ({
                 timer: s.durationFrames,
                 maxTimer: s.durationFrames,
                 tickDamage: s.tickDamage,
+                fireSlowFactor: s.fireSlowFactor || 1, // <-- ДОБАВЬ ЭТУ СТРОКУ
                 damageTickCounter: 0,
                 subFires
               });
@@ -2800,14 +2835,30 @@ export const useGameStore = create((set, get) => ({
     }
 
     // --- ОБСЧЁТ ГОРЯЩИХ КВАДРАТОВ НАПАЛМА И УРОНА КАЖДЫЕ 0.1 СЕК (6 КАДРОВ) ---
+    // Сбрасываем прошлое замедление от огня перед проверкой горящих зон
+    postNapalmEnemies = postNapalmEnemies.map((e) => ({ ...e, napalmSlowFactor: 1 }));
+
     const activeNapalmZones = nextNapalmZones
       .map((zone) => {
         const nextTimer = zone.timer - 1;
         let nextTickCounter = (zone.damageTickCounter || 0) + 1;
+        const halfSize = (zone.size || 60) * 0.55;
+
+        // Постоянное замедление врагов, пока они идут по вязкому напалму «Инферно»
+        if ((zone.fireSlowFactor || 1) < 1) {
+          postNapalmEnemies = postNapalmEnemies.map((enemy) => {
+            if (Math.abs(enemy.x - zone.x) <= halfSize && Math.abs(enemy.y - zone.y) <= halfSize) {
+              return {
+                ...enemy,
+                napalmSlowFactor: Math.min(enemy.napalmSlowFactor || 1, zone.fireSlowFactor)
+              };
+            }
+            return enemy;
+          });
+        }
 
         if (nextTickCounter >= 6) {
           nextTickCounter = 0;
-          const halfSize = (zone.size || 60) * 0.55;
 
           postNapalmEnemies = postNapalmEnemies.map((enemy) => {
             if (
@@ -2836,6 +2887,7 @@ export const useGameStore = create((set, get) => ({
         };
       })
       .filter((z) => z.timer > 0);
+
 
     const finalAliveEnemies = postNapalmEnemies.filter((e) => e.hp > 0);
 
@@ -2929,6 +2981,7 @@ export const useGameStore = create((set, get) => ({
     let waveTimer = spawnData.waveTimer;
     let activeHoleIndex = state.activeHoleIndex;
     let nextTransitionTimer = state.transitionDelayTimer || 0;
+    let nextHedgehogsPlacedThisWave = state.hedgehogsPlacedThisWave || 0;
 
     if (waveActive && spawnData.spawnQueue.length === 0 && finalAliveEnemies.length === 0) {
       const currentLvlConfig = LEVELS_CONFIG[state.currentLevel];
@@ -2978,6 +3031,7 @@ export const useGameStore = create((set, get) => ({
           saveProgress(unlockedLevel, nextScore);
         }
 
+
         return {
           waveActive: false,
           enemies: [],
@@ -3003,6 +3057,7 @@ export const useGameStore = create((set, get) => ({
       } else {
         waveActive = false;
         activeHoleIndex = null;
+        nextHedgehogsPlacedThisWave = 0;
         nextExplosions = nextExplosions.filter(e => e.id !== 'road_hole_effect');
         waveTimer = getWavePrepTimer(state.levelWaveNumber);
 
@@ -3061,6 +3116,7 @@ export const useGameStore = create((set, get) => ({
       towers: towersAfterAirfield,
       napalmStrikes: nextNapalmStrikes,
       mineBoughtThisWave: state.mineBoughtThisWave,
+      hedgehogsPlacedThisWave: nextHedgehogsPlacedThisWave,
       napalmZones: activeNapalmZones,
 
     };
@@ -3080,11 +3136,13 @@ export const useGameStore = create((set, get) => ({
     // Восстанавливаем состояние перед началом проигранной волны (игрок может сразу нажать «В БОЙ!» или дождаться таймера)
     const restoredTowers = cp.towers.map((t) => ({
       ...t,
+      isAirborne: false,
       cooldown: 0,
       recoilOffset: 0,
       targetEnemyId: null,
       activeBoosts: t.activeBoosts ? { ...t.activeBoosts } : undefined
     }));
+
 
     window.ysdk?.features?.GameplayAPI?.start();
 
@@ -3103,7 +3161,6 @@ export const useGameStore = create((set, get) => ({
       enemies: [],
       spawnQueue: [],
       spawnTimer: 0,
-      hedgehogsBuiltCount: 0,
       waveTimer: getWavePrepTimer(Math.max(0, cp.levelWaveNumber - 1)),
       waveActive: false,
       gameOver: false,
@@ -3126,8 +3183,10 @@ export const useGameStore = create((set, get) => ({
       selectedTowerType: null,
       buildPreview: null,
       isAimingRocket: false,
-      activeMine: null,
-      mineBoughtThisWave: false,
+      isAimingNapalm: false,
+      napalmStrikes: [],
+      napalmZones: [],
+      hedgehogsPlacedThisWave: 0,
       activeMine: cp.activeMine ? { ...cp.activeMine } : null,
       mineBoughtThisWave: Boolean(cp.mineBoughtThisWave),
       hedgehogs: (cp.hedgehogs || []).map((h) => ({

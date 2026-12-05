@@ -73,7 +73,8 @@ export const updateEnemiesMovement = (enemies, roadPaths, currentCakeHp) => {
       return { timeLeft, nextTick };
     }).filter(burn => burn.timeLeft > 0);
 
-    let currentSpeed = enemy.speed * (enemy.hedgehogSlowFactor || 1);
+    let currentSpeed = enemy.speed * (enemy.hedgehogSlowFactor || 1) * (enemy.napalmSlowFactor || 1);
+
     let nextSlowTimer = enemy.slowTimer || 0;
 
     if (nextSlowTimer > 0) {

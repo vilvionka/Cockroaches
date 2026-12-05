@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGameStore, getMaxTowerLimit } from '../store/gameStore';
+import { useGameStore, getMaxTowerLimit, getRemainingHedgehogs } from '../store/gameStore';
 import styles from '../App.module.css';
 
 export const TowerShop = () => {
@@ -25,10 +25,11 @@ export const TowerShop = () => {
 
   const hasAirfield = towers.some((t) => t.isAirfield);
 
-  const hedgehogsBuiltCount = useGameStore((state) => state.hedgehogsBuiltCount || 0);
 
   const activeMine = useGameStore((state) => state.activeMine);
   const mineBoughtThisWave = useGameStore((state) => state.mineBoughtThisWave);
+  const hedgehogsPlacedThisWave = useGameStore((state) => state.hedgehogsPlacedThisWave || 0);
+
 
 
 
@@ -76,12 +77,11 @@ export const TowerShop = () => {
             const maxAllowed = hasLimit
               ? getMaxTowerLimit(tower.type, currentLevel, bonusTowerLimits)
               : Infinity;
-            const builtCount = hasLimit
+            const remainingCount = hasLimit
               ? (tower.isHedgehog
-                ? hedgehogsBuiltCount
-                : towers.filter((t) => t.type === tower.type).length)
-              : 0;
-            const remainingCount = hasLimit ? Math.max(0, maxAllowed - builtCount) : null;
+                ? getRemainingHedgehogs({ currentLevel, bonusTowerLimits, hedgehogs, hedgehogsPlacedThisWave })
+                : Math.max(0, maxAllowed - towers.filter((t) => t.type === tower.type).length))
+              : null;
             const isLimitReached = hasLimit && remainingCount <= 0;
 
             return (
@@ -150,7 +150,7 @@ export const TowerShop = () => {
       {selectedTowerType && (
         <div className={styles.bar_info}>
           {selectedTowerType === 'silo'
-            ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!9'
+            ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!'
             : selectedTowerType === 'airfield'
               ? 'ℹ️ Подтвердите размещение штурмовика (✓) на взлётной площадке!'
               : selectedTowerType === 'mine'

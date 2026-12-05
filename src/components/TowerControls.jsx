@@ -27,18 +27,19 @@ export const TowerControls = () => {
 
 
   // Характеристики напалмового удара
-  let napalmDps = Math.round(200 * Math.pow(1.1, currentLvl - 1));
+  let napalmDps = Math.round(200 * Math.pow(1.18, currentLvl - 1));
   let napalmDuration = 20 + (currentLvl - 1);
   let napalmSquaresCount = 2;
 
   if (activeTower.specialization === 'napalm_inferno') {
-    napalmDps = Math.round(200 * Math.pow(1.1, 3) * 1.2);
-    napalmDuration = Math.round(23 * 1.2);
+    napalmDps = 650;
+    napalmDuration = 28;
   } else if (activeTower.specialization === 'napalm_carpet') {
-    napalmDps = Math.round(200 * Math.pow(1.1, 3));
-    napalmDuration = 23;
-    napalmSquaresCount = 3;
+    napalmDps = 450;
+    napalmDuration = 25;
+    napalmSquaresCount = 4;
   }
+
 
 
   // Математика урона ракеты
@@ -68,9 +69,12 @@ export const TowerControls = () => {
 
       <div className={styles.panel_tower_name}>{activeTower.name}</div>
 
-      <div className={styles.panel_tower_level}>
-        Модификация: <span className={styles.cyan_text}>LVL {currentLvl}</span>
-      </div>
+      {!isAntenna && (
+        <div className={styles.panel_tower_level}>
+          Модификация: <span className={styles.cyan_text}>LVL {currentLvl}</span>
+        </div>
+      )}
+
 
       {/* 1. Характеристики ракетной шахты */}
       {isRocket && (
@@ -226,107 +230,110 @@ export const TowerControls = () => {
         </>
       )}
 
-      {/* ВЫБОР СПЕЦИАЛИЗАЦИИ 5 УРОВНЯ */}
-      {currentLvl === 4 && !activeTower.underConstruction ? (
-        <div className={styles.spec_choice_wrapper}>
-          <div className={styles.bar_gun} style={{ color: '#FF9800' }}>
-            ВЫБЕРИТЕ СПЕЦИАЛИЗАЦИЮ ({upgradePrice} ед.):
+      {/* ВЫБОР СПЕЦИАЛИЗАЦИИ 5 УРОВНЯ И КНОПКА УЛУЧШЕНИЯ (Только не для антенн) */}
+      {!isAntenna && (
+        currentLvl === 4 && !activeTower.underConstruction ? (
+          <div className={styles.spec_choice_wrapper}>
+            <div className={styles.bar_gun} style={{ color: '#FF9800' }}>
+              ВЫБЕРИТЕ СПЕЦИАЛИЗАЦИЮ ({upgradePrice} ед.):
+            </div>
+            {activeTower.type === 'gun' && (
+              <div className={styles.spec_buttons_row}>
+                <button onClick={() => useGameStore.getState().specializeTower('ap_ammo')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
+                  БРОНЕБОЙНЫЕ<br /><small>Пробивают Джаггернаутов (+30% урон)</small>
+                </button>
+                <button onClick={() => useGameStore.getState().specializeTower('fire_ammo')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FF5252', color: '#FF5252' }}>
+                  ШКВАЛ ОГНЯ<br /><small>Скорость стрельбы +50%, урон +20%</small>
+                </button>
+              </div>
+            )}
+
+            {activeTower.type === 'bomb' && (
+              <div className={styles.spec_buttons_row}>
+                <button onClick={() => useGameStore.getState().specializeTower('big_splash')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
+                  АОЕ УРОН<br /><small>Радиус взрыва +60%</small>
+                </button>
+                <button onClick={() => useGameStore.getState().specializeTower('heavy_target')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FFD700', color: '#FFD700' }}>
+                  СИНГЛ ТАРГЕТ<br /><small>Урон по цели x2.2</small>
+                </button>
+              </div>
+            )}
+            {activeTower.type === 'frost' && (
+              <div className={styles.spec_buttons_row}>
+                <button onClick={() => useGameStore.getState().specializeTower('frost_aoe')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
+                  КРИО-ВЗРЫВ<br /><small>25% Шанс АОЕ заморозки</small>
+                </button>
+                <button onClick={() => useGameStore.getState().specializeTower('frost_perma')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#00E5FF', color: '#00E5FF' }}>
+                  ПЕРМАФРОСТ<br /><small>Время контроля +80%</small>
+                </button>
+              </div>
+            )}
+            {activeTower.type === 'mlrs' && (
+              <div className={styles.spec_buttons_row}>
+                <button onClick={() => useGameStore.getState().specializeTower('mlrs_aoe')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
+                  ШКВАЛ АОЕ<br /><small>Радиус взрыва снарядов +60%</small>
+                </button>
+                <button onClick={() => useGameStore.getState().specializeTower('mlrs_heavy')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FFD700', color: '#FFD700' }}>
+                  ТЯЖЁЛЫЕ БЧ<br /><small>Урон каждого снаряда x2.2</small>
+                </button>
+              </div>
+            )}
+
+            {isRocket && (
+              <div className={styles.spec_buttons_row}>
+                <button
+                  onClick={() => useGameStore.getState().specializeTower('nuke')}
+                  disabled={gold < upgradePrice || gameOver}
+                  className={styles.spec_select_btn}
+                  style={{ borderColor: '#FF5252', color: '#FF5252' }}
+                >
+                  ЯДЕРНЫЙ УДАР<br /><small>Урон взрыва +50%</small>
+                </button>
+                <button
+                  onClick={() => useGameStore.getState().specializeTower('grad')}
+                  disabled={gold < upgradePrice || gameOver}
+                  className={styles.spec_select_btn}
+                  style={{ borderColor: '#FFD700', color: '#FFD700' }}
+                >
+                  РСЗО «ГРАД»<br /><small>Радиус взрыва +33%</small>
+                </button>
+              </div>
+            )}
+
+            {isAirfield && (
+              <div className={styles.spec_buttons_row}>
+                <button
+                  onClick={() => useGameStore.getState().specializeTower('napalm_inferno')}
+                  disabled={gold < upgradePrice || gameOver}
+                  className={styles.spec_select_btn}
+                  style={{ borderColor: '#FF5252', color: '#FF5252' }}
+                >
+                  ИНФЕРНО<br /><small>650 ед/сек (28 сек) + замедление 30%</small>
+                </button>
+                <button
+                  onClick={() => useGameStore.getState().specializeTower('napalm_carpet')}
+                  disabled={gold < upgradePrice || gameOver}
+                  className={styles.spec_select_btn}
+                  style={{ borderColor: '#FFD700', color: '#FFD700' }}
+                >
+                  КОВРОВЫЙ СБРОС<br /><small>450 ед/сек (25 сек) на 4 квадрата трассы</small>
+                </button>
+              </div>
+            )}
+
+
+
           </div>
-          {activeTower.type === 'gun' && (
-            <div className={styles.spec_buttons_row}>
-              <button onClick={() => useGameStore.getState().specializeTower('ap_ammo')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
-                БРОНЕБОЙНЫЕ<br /><small>Пробивают Жуков-Оленей</small>
-              </button>
-              <button onClick={() => useGameStore.getState().specializeTower('fire_ammo')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FF5252', color: '#FF5252' }}>
-                ЗАЖИГАТЕЛЬНЫЕ<br /><small>+3 DoT урона за 3 сек.</small>
-              </button>
-            </div>
-          )}
-          {activeTower.type === 'bomb' && (
-            <div className={styles.spec_buttons_row}>
-              <button onClick={() => useGameStore.getState().specializeTower('big_splash')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
-                АОЕ УРОН<br /><small>Радиус взрыва +60%</small>
-              </button>
-              <button onClick={() => useGameStore.getState().specializeTower('heavy_target')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FFD700', color: '#FFD700' }}>
-                СИНГЛ ТАРГЕТ<br /><small>Урон по цели x2.2</small>
-              </button>
-            </div>
-          )}
-          {activeTower.type === 'frost' && (
-            <div className={styles.spec_buttons_row}>
-              <button onClick={() => useGameStore.getState().specializeTower('frost_aoe')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
-                КРИО-ВЗРЫВ<br /><small>25% Шанс АОЕ заморозки</small>
-              </button>
-              <button onClick={() => useGameStore.getState().specializeTower('frost_perma')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#00E5FF', color: '#00E5FF' }}>
-                ПЕРМАФРОСТ<br /><small>Время контроля +80%</small>
-              </button>
-            </div>
-          )}
-          {activeTower.type === 'mlrs' && (
-            <div className={styles.spec_buttons_row}>
-              <button onClick={() => useGameStore.getState().specializeTower('mlrs_aoe')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn}>
-                ШКВАЛ АОЕ<br /><small>Радиус взрыва снарядов +60%</small>
-              </button>
-              <button onClick={() => useGameStore.getState().specializeTower('mlrs_heavy')} disabled={gold < upgradePrice || gameOver} className={styles.spec_select_btn} style={{ borderColor: '#FFD700', color: '#FFD700' }}>
-                ТЯЖЁЛЫЕ БЧ<br /><small>Урон каждого снаряда x2.2</small>
-              </button>
-            </div>
-          )}
-
-          {isRocket && (
-            <div className={styles.spec_buttons_row}>
-              <button
-                onClick={() => useGameStore.getState().specializeTower('nuke')}
-                disabled={gold < upgradePrice || gameOver}
-                className={styles.spec_select_btn}
-                style={{ borderColor: '#FF5252', color: '#FF5252' }}
-              >
-                ЯДЕРНЫЙ УДАР<br /><small>Урон взрыва +50%</small>
-              </button>
-              <button
-                onClick={() => useGameStore.getState().specializeTower('grad')}
-                disabled={gold < upgradePrice || gameOver}
-                className={styles.spec_select_btn}
-                style={{ borderColor: '#FFD700', color: '#FFD700' }}
-              >
-                РСЗО «ГРАД»<br /><small>Радиус взрыва +33%</small>
-              </button>
-            </div>
-          )}
-
-          {isAirfield && (
-            <div className={styles.spec_buttons_row}>
-              <button
-                onClick={() => useGameStore.getState().specializeTower('napalm_inferno')}
-                disabled={gold < upgradePrice || gameOver}
-                className={styles.spec_select_btn}
-                style={{ borderColor: '#FF5252', color: '#FF5252' }}
-              >
-                ИНФЕРНО<br /><small>Урон и длительность огня +20%</small>
-              </button>
-              <button
-                onClick={() => useGameStore.getState().specializeTower('napalm_carpet')}
-                disabled={gold < upgradePrice || gameOver}
-                className={styles.spec_select_btn}
-                style={{ borderColor: '#FFD700', color: '#FFD700' }}
-              >
-                КОВРОВЫЙ СБРОС<br /><small>Горят 3 квадрата трассы подряд</small>
-              </button>
-            </div>
-          )}
-
-
-
-        </div>
-      ) : (
-        <button
-          onClick={() => useGameStore.getState().upgradeTower()}
-          disabled={!canUpgrade || gameOver || activeTower.underConstruction || currentLvl >= 5}
-          className={`${styles.action_btn} ${styles.btn_upgrade}`}
-        >
-          <span>{activeTower.underConstruction ? 'МОДЕРНИЗАЦИЯ...' : currentLvl >= 5 ? 'МАКС. МОДИФИКАЦИЯ' : 'УЛУЧШИТЬ'}</span>
-          <span className={styles.action_price}>{currentLvl >= 5 ? '' : upgradePrice}</span>
-        </button>
+        ) : (
+          <button
+            onClick={() => useGameStore.getState().upgradeTower()}
+            disabled={!canUpgrade || gameOver || activeTower.underConstruction || currentLvl >= 5}
+            className={`${styles.action_btn} ${styles.btn_upgrade}`}
+          >
+            <span>{activeTower.underConstruction ? 'МОДЕРНИЗАЦИЯ...' : currentLvl >= 5 ? 'МАКС. МОДИФИКАЦИЯ' : 'УЛУЧШИТЬ'}</span>
+            <span className={styles.action_price}>{currentLvl >= 5 ? '' : upgradePrice}</span>
+          </button>
+        )
       )}
 
       <button onClick={() => useGameStore.getState().sellTower()} disabled={gameOver} className={`${styles.action_btn} ${styles.btn_sell}`}>
