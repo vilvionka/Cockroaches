@@ -939,11 +939,12 @@ export const generateWaveBlueprint = (waveNumber, enemyTypes, roadPaths, current
   const baseEnemiesForLevel = 8 + currentLevel * 2;
   const totalEnemies = baseEnemiesForLevel + (levelWaveNumber * 4);
 
-
-  // Плавный порог сложности между уровнями (+35% за уровень вместо +65%) и мягкий рост по волнам
+  // Используем только currentLevel и levelWaveNumber (без state!)
   const levelBaseDifficulty = 1 + (currentLevel - 1) * 0.35;
-  const levelGrowthRate = 0.10 + (currentLevel - 1) * 0.02;
+  const levelGrowthRate = currentLevel >= 6 ? 0.10 : (0.10 + (currentLevel - 1) * 0.02);
   const difficultyMultiplier = +(levelBaseDifficulty + levelWaveNumber * levelGrowthRate).toFixed(2);
+
+
 
 
   // Темп выхода жуков привязан к текущему уровню и его волне

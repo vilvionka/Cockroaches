@@ -540,6 +540,7 @@ export const drawEnemies = (ctx, enemies, roadPaths) => {
 
     // 3. Здоровье жука над ним
     if (enemy.hp < enemy.maxHp) {
+      ctx.save();
       if (enemy.isInvisible) {
         ctx.globalAlpha = 0.28;
       }
@@ -547,7 +548,9 @@ export const drawEnemies = (ctx, enemies, roadPaths) => {
       ctx.fillRect(enemy.x - 15, enemy.y - enemy.size / 2 - 5, 30, 4);
       ctx.fillStyle = 'green';
       ctx.fillRect(enemy.x - 15, enemy.y - enemy.size / 2 - 5, (enemy.hp / enemy.maxHp) * 30, 4);
+      ctx.restore();
     }
+
   });
 };
 
@@ -1051,8 +1054,11 @@ export const drawRocketPad = (ctx, currentLevel, isSiloSelected = false) => {
 
   const padSize = 70; // Размер картинки площадки в пикселях (можете подстроить под свой спрайт)
 
-  // 1. Отрисовка картинки стройплощадки вместо круга и надписи LAUNCH PAD
+  // 1. Отрисовка картинки стройплощадки с неоновой подсветкой как у Базы
   if (assets.rocketPad?.loaded) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 229, 255, 0.85)';
+    ctx.shadowBlur = 18;
     ctx.drawImage(
       assets.rocketPad.img,
       pad.x - padSize / 2,
@@ -1060,7 +1066,9 @@ export const drawRocketPad = (ctx, currentLevel, isSiloSelected = false) => {
       padSize,
       padSize
     );
+    ctx.restore();
   }
+
 
   // 2. ЯРКИЙ УКАЗАТЕЛЬ И ПУЛЬСАЦИЯ, КОГДА ВЫБРАНА РАКЕТНАЯ ШАХТА В МАГАЗИНЕ
   if (isSiloSelected) {
@@ -1677,6 +1685,9 @@ export const drawNapalmPad = (ctx, currentLevel, isAirfieldSelected = false) => 
   const padSize = 72;
 
   if (assets.napalmPad?.loaded) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 229, 255, 0.85)';
+    ctx.shadowBlur = 18;
     ctx.drawImage(
       assets.napalmPad.img,
       pad.x - padSize / 2,
@@ -1684,7 +1695,9 @@ export const drawNapalmPad = (ctx, currentLevel, isAirfieldSelected = false) => 
       padSize,
       padSize
     );
+    ctx.restore();
   }
+
 
   if (isAirfieldSelected) {
     ctx.save();
@@ -1838,126 +1851,169 @@ export const drawNapalmStrikes = (ctx, napalmStrikes) => {
   });
 };
 
-// --- ОТРИСОВКА УСТАНОВЛЕННОЙ ПРОТИВОТАНКОВОЙ МИНЫ ---
-export const drawActiveMine = (ctx, activeMine) => {
-  if (!activeMine) return;
+// --- ОТРИСОВКА УСТАНОВЛЕННЫХ ПРОТИВОТАНКОВЫХ МИН (1 И 2) ---
+export const drawActiveMines = (ctx, activeMines) => {
+  if (!activeMines || activeMines.length === 0) return;
 
-  ctx.save();
+  activeMines.forEach((mine) => {
+    ctx.save();
 
-  // Лёгкий пунктирный контур зоны поражения
-  ctx.beginPath();
-  ctx.arc(activeMine.x, activeMine.y, activeMine.blastRadius || 75, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255, 82, 82, 0.08)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 82, 82, 0.45)';
-  ctx.lineWidth = 1.2;
-  ctx.setLineDash([5, 5]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Тень
-  ctx.beginPath();
-  ctx.arc(activeMine.x + 1, activeMine.y + 2, activeMine.size * 0.42, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-  ctx.fill();
-
-  // Спрайт мины
-  if (assets.mine?.loaded && assets.mine.img.naturalWidth > 0) {
-    ctx.drawImage(
-      assets.mine.img,
-      activeMine.x - activeMine.size / 2,
-      activeMine.y - activeMine.size / 2,
-      activeMine.size,
-      activeMine.size
-    );
-  } else {
-    ctx.fillStyle = '#37474F';
+    // Пунктирный контур зоны поражения
     ctx.beginPath();
-    ctx.arc(activeMine.x, activeMine.y, activeMine.size * 0.4, 0, Math.PI * 2);
+    ctx.arc(mine.x, mine.y, mine.blastRadius || 75, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 82, 82, 0.08)';
     ctx.fill();
-  }
+    ctx.strokeStyle = 'rgba(255, 82, 82, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-  // Пульсирующий красный диод взрывателя в центре
-  const pulse = 0.55 + Math.sin(Date.now() / 140) * 0.45;
-  ctx.beginPath();
-  ctx.arc(activeMine.x, activeMine.y, 4, 0, Math.PI * 2);
-  ctx.fillStyle = `rgba(255, 23, 68, ${pulse})`;
-  ctx.shadowColor = '#FF1744';
-  ctx.shadowBlur = 10;
-  ctx.fill();
+    // Тень
+    ctx.beginPath();
+    ctx.arc(mine.x + 1, mine.y + 2, mine.size * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.fill();
 
-  ctx.restore();
+    // Спрайт мины
+    if (assets.mine?.loaded && assets.mine.img.naturalWidth > 0) {
+      ctx.drawImage(
+        assets.mine.img,
+        mine.x - mine.size / 2,
+        mine.y - mine.size / 2,
+        mine.size,
+        mine.size
+      );
+    } else {
+      ctx.fillStyle = '#37474F';
+      ctx.beginPath();
+      ctx.arc(mine.x, mine.y, mine.size * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Номер мины (1 или 2) прямо в центре на фоне красного маячка
+    const pulse = 0.65 + Math.sin(Date.now() / 150) * 0.35;
+    ctx.beginPath();
+    ctx.arc(mine.x, mine.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(183, 28, 28, ${pulse})`;
+    ctx.shadowColor = '#FF1744';
+    ctx.shadowBlur = 8;
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 10px "Orbitron", Arial';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(mine.slot || 1), mine.x, mine.y + 0.5);
+
+    ctx.restore();
+  });
 };
 
+// --- ГЕОМЕТРИЯ КНОПКИ ПОДРЫВА (КРУГ ДЛЯ 1 МИНЫ, ОВАЛ 1|2 ДЛЯ 2 МИН) ---
+export const getMineDetonateBtnBounds = (cakePoint, activeMines = []) => {
+  if (!cakePoint || !activeMines || activeMines.length === 0) return null;
 
-// --- КНОПКА РУЧНОГО ПОДРЫВА МИНЫ РЯДОМ С БАЗОЙ (ВПЛОТНУЮ К ПРАВОМУ КРАЮ) ---
-export const getMineDetonateBtnBounds = (cakePoint) => {
-  if (!cakePoint) return null;
-  const radius = 24;
-  // Правый край холста — 920 px (cakePoint.x). Отступаем от края на радиус + 8 px зазора
-  const cx = cakePoint.x - radius - 8; // 920 - 24 - 8 = 888 px (вплотную к правой границе)
-  const cy = cakePoint.y + 108;        // Сразу под корпусом Базы (нижний край базы на y = 345)
-  return { cx, cy, radius };
+  const isDual = activeMines.length >= 2;
+  const width = isDual ? 86 : 48;
+  const height = isDual ? 42 : 48;
+  // Прижимаем вплотную к правому краю холста (920 px)
+  const rightEdge = cakePoint.x - 8;
+  const x = rightEdge - width;
+  const cy = cakePoint.y + 108;
+  const y = cy - height / 2;
+
+  return { x, y, width, height, cx: x + width / 2, cy, isDual };
 };
 
+export const drawMineDetonateButton = (ctx, activeMines, cakePoint) => {
+  if (!activeMines || activeMines.length === 0 || !cakePoint) return;
 
-export const drawMineDetonateButton = (ctx, activeMine, cakePoint) => {
-  if (!activeMine || !cakePoint) return;
-
-  const btn = getMineDetonateBtnBounds(cakePoint);
+  const btn = getMineDetonateBtnBounds(cakePoint, activeMines);
   if (!btn) return;
 
-  const { cx, cy, radius } = btn;
+  const { x, y, width, height, cx, cy, isDual } = btn;
+  const r = height / 2;
   const pulse = 0.75 + Math.sin(Date.now() / 160) * 0.25;
 
   ctx.save();
 
-  // Внешнее пульсирующее кольцо-ореол
+  // Внешнее пульсирующее свечение по контуру капсулы/круга
   ctx.beginPath();
-  ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+  ctx.roundRect(x - 3, y - 3, width + 6, height + 6, r + 3);
   ctx.strokeStyle = `rgba(255, 82, 82, ${0.45 * pulse})`;
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Тёмный металлический ободок корпуса кнопки
+  // Тёмный металлический корпус
   ctx.beginPath();
-  ctx.arc(cx, cy, radius + 1.5, 0, Math.PI * 2);
+  ctx.roundRect(x - 1.5, y - 1.5, width + 3, height + 3, r + 1.5);
   ctx.fillStyle = '#121820';
   ctx.fill();
 
-  // Объёмный красный градиент самой кнопки
-  const grad = ctx.createRadialGradient(cx - 5, cy - 5, 3, cx, cy, radius);
-  grad.addColorStop(0, '#FF8A80');
-  grad.addColorStop(0.35, '#FF1744');
-  grad.addColorStop(1, '#8E0000');
+  // Объёмный красный градиент
+  const grad = ctx.createLinearGradient(x, y, x, y + height);
+  grad.addColorStop(0, '#FF5252');
+  grad.addColorStop(0.45, '#D50000');
+  grad.addColorStop(1, '#7F0000');
 
   ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.roundRect(x, y, width, height, r);
   ctx.fillStyle = grad;
   ctx.shadowColor = 'rgba(255, 23, 68, 0.85)';
   ctx.shadowBlur = 14 * pulse;
   ctx.fill();
 
-  // Блик сверху для объёма
   ctx.shadowBlur = 0;
-  ctx.beginPath();
-  ctx.arc(cx, cy - radius * 0.25, radius * 0.65, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
 
-  // Надпись по центру круга
-  ctx.font = 'bold 8px "Orbitron", Arial';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-  ctx.lineWidth = 2.5;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.strokeText('ВЗРЫВ', cx, cy + 0.5);
-  ctx.fillText('ВЗРЫВ', cx, cy + 0.5);
+  if (isDual) {
+    // Вертикальная разделительная перегородка по центру овала
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 4);
+    ctx.lineTo(cx, y + height - 4);
+    ctx.strokeStyle = 'rgba(18, 24, 32, 0.9)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(cx + 1.5, y + 5);
+    ctx.lineTo(cx + 1.5, y + height - 5);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Подписи «1» в левой половине и «2» в правой
+    ctx.font = 'bold 14px "Orbitron", Arial';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const leftCenterX = x + width * 0.25;
+    const rightCenterX = x + width * 0.75;
+
+    ctx.strokeText('1', leftCenterX, cy + 0.5);
+    ctx.fillText('1', leftCenterX, cy + 0.5);
+
+    ctx.strokeText('2', rightCenterX, cy + 0.5);
+    ctx.fillText('2', rightCenterX, cy + 0.5);
+  } else {
+    // Одна мина: круглая кнопка с надписью «ВЗРЫВ»
+    ctx.font = 'bold 8px "Orbitron", Arial';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeText('ВЗРЫВ', cx, cy + 0.5);
+    ctx.fillText('ВЗРЫВ', cx, cy + 0.5);
+  }
 
   ctx.restore();
 };
+
 
 
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGameStore, getMaxTowerLimit, getRemainingHedgehogs } from '../store/gameStore';
+import { useGameStore, getMaxTowerLimit, getRemainingHedgehogs, getRemainingMines } from '../store/gameStore';
 import styles from '../App.module.css';
 
 export const TowerShop = () => {
@@ -26,8 +26,8 @@ export const TowerShop = () => {
   const hasAirfield = towers.some((t) => t.isAirfield);
 
 
-  const activeMine = useGameStore((state) => state.activeMine);
-  const mineBoughtThisWave = useGameStore((state) => state.mineBoughtThisWave);
+  const activeMines = useGameStore((state) => state.activeMines || []);
+  const minesBoughtThisWave = useGameStore((state) => state.minesBoughtThisWave || 0);
   const hedgehogsPlacedThisWave = useGameStore((state) => state.hedgehogsPlacedThisWave || 0);
 
 
@@ -73,16 +73,21 @@ export const TowerShop = () => {
             const isLocked = currentLevel === 1 && nextGlobalWave < tower.unlockWave;
             const isSelected = selectedTowerType === tower.type;
 
-            const hasLimit = tower.baseLimit !== undefined;
-            const maxAllowed = hasLimit
-              ? getMaxTowerLimit(tower.type, currentLevel, bonusTowerLimits)
-              : Infinity;
+            const hasLimit = tower.baseLimit !== undefined || tower.isMine;
+            const maxAllowed = tower.isMine
+              ? 2
+              : hasLimit
+                ? getMaxTowerLimit(tower.type, currentLevel, bonusTowerLimits)
+                : Infinity;
             const remainingCount = hasLimit
               ? (tower.isHedgehog
                 ? getRemainingHedgehogs({ currentLevel, bonusTowerLimits, hedgehogs, hedgehogsPlacedThisWave })
-                : Math.max(0, maxAllowed - towers.filter((t) => t.type === tower.type).length))
+                : tower.isMine
+                  ? getRemainingMines({ activeMines, minesBoughtThisWave })
+                  : Math.max(0, maxAllowed - towers.filter((t) => t.type === tower.type).length))
               : null;
             const isLimitReached = hasLimit && remainingCount <= 0;
+
 
             return (
               <button
@@ -94,8 +99,7 @@ export const TowerShop = () => {
                   isLocked ||
                   isLimitReached ||
                   (tower.isRocketSilo && hasSilo) ||
-                  (tower.isAirfield && hasAirfield) ||
-                  (tower.isMine && (Boolean(activeMine) || mineBoughtThisWave))
+                  (tower.isAirfield && hasAirfield)
                 }
 
                 className={styles.bar_button}

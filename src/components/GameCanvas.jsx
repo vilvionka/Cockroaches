@@ -154,15 +154,27 @@ export const GameCanvas = ({ isPaused }) => {
       return;
     }
 
-    // 0. Если установлена мина и нажали на круглую красную кнопку подрыва рядом с базой
-    if (state.activeMine) {
+    // 0. Если установлены мины и нажали на кнопку подрыва рядом с базой
+    if (state.activeMines && state.activeMines.length > 0) {
       const cakePt = getShiftedLevelData(state.currentLevel).basePoint;
-      const btn = drawer.getMineDetonateBtnBounds(cakePt);
-      if (btn && Math.hypot(clickX - btn.cx, clickY - btn.cy) <= btn.radius + 4) {
-        useGameStore.getState().detonateMine();
+      const btn = drawer.getMineDetonateBtnBounds(cakePt, state.activeMines);
+      if (
+        btn &&
+        clickX >= btn.x - 3 &&
+        clickX <= btn.x + btn.width + 3 &&
+        clickY >= btn.y - 3 &&
+        clickY <= btn.y + btn.height + 3
+      ) {
+        if (btn.isDual) {
+          const clickedSlot = clickX < btn.cx ? 1 : 2;
+          useGameStore.getState().detonateMine(clickedSlot);
+        } else {
+          useGameStore.getState().detonateMine();
+        }
         return;
       }
     }
+
 
 
 
@@ -276,7 +288,8 @@ export const GameCanvas = ({ isPaused }) => {
         drawer.drawScorches(ctx, storeState.scorches);
         drawer.drawSlimeTrails(ctx, storeState.slimeTrails);
         drawer.drawHedgehogs(ctx, storeState.hedgehogs);
-        drawer.drawActiveMine(ctx, storeState.activeMine);
+        drawer.drawActiveMines(ctx, storeState.activeMines);
+
 
 
 
@@ -305,7 +318,8 @@ export const GameCanvas = ({ isPaused }) => {
         drawer.drawNetworkConnectionsHud(ctx, graph);
         drawer.drawCake(ctx, cakePoint, storeState.cakeHp, storeState.maxCakeHp, assets, baseConnectionsCount);
         drawer.drawBaseShield(ctx, cakePoint, storeState.shieldFlashTimer);
-        drawer.drawMineDetonateButton(ctx, storeState.activeMine, cakePoint);
+        drawer.drawMineDetonateButton(ctx, storeState.activeMines, cakePoint);
+
 
 
         const isAirfieldSelected =

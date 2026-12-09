@@ -66,9 +66,9 @@ export const LEVEL_UNLOCK_INFO = {
     stats: [
       { label: 'СТОИМОСТЬ', value: '500 ЕД.' },
       { label: 'УРОН ПОДРЫВА', value: '6000 ЕД.' },
-      { label: 'ЛИМИТ', value: '1 ШТ. НА ВОЛНУ' }
+      { label: 'ЛИМИТ', value: '2 ШТ. НА ВОЛНУ' }
     ],
-    description: 'Мощный фугасный заряд. Устанавливается на любой участок дороги без привязки к сети. Подрывается вручную кнопкой «ДЕТОНАЦИЯ» возле базы (не накапливается между волнами).'
+    description: 'Мощный фугасный заряд. Устанавливается на любой участок дороги (до 2 мин на волну). Подрывается вручную кнопкой у базы по номерам 1 и 2.'
   }
   ,
 
@@ -99,6 +99,14 @@ export const getRemainingHedgehogs = (state) => {
   // Нельзя иметь на дороге больше maxAllowed и нельзя поставить за одну волну больше maxAllowed
   return Math.max(0, Math.min(maxAllowed - aliveOnRoad, maxAllowed - placedThisWave));
 };
+
+export const getRemainingMines = (state) => {
+  const maxMines = 2;
+  const onRoad = (state.activeMines || []).length;
+  const boughtThisWave = state.minesBoughtThisWave || 0;
+  return Math.max(0, Math.min(maxMines - onRoad, maxMines - boughtThisWave));
+};
+
 
 
 
@@ -236,8 +244,8 @@ export const LEVELS_CONFIG = {
     basePoint: { x: 800, y: 270 },
     rocketPad: { x: 690, y: 120 }, // Площадка для ракетницы в свободном правом верхнем секторе
     decorations: [
-      { id: 'dec_3_1', type: 'obj1', x: 110, y: 330, size: 110 },
-      { id: 'dec_3_2', type: 'obj2', x: 470, y: 500, size: 115 }
+      { id: 'dec_3_1', type: 'obj1', x: 110, y: 390, size: 110 },
+      { id: 'dec_3_2', type: 'obj2', x: 90, y: 200, size: 115 }
     ]
   },
   4: {
@@ -477,8 +485,8 @@ const createWaveCheckpoint = (state, waveNum, levelWaveNum, towersSnapshot) => (
   })),
   killedStats: { ...state.killedStats },
   hedgehogsPlacedThisWave: 0,
-  activeMine: state.activeMine ? { ...state.activeMine } : null,
-  mineBoughtThisWave: Boolean(state.mineBoughtThisWave),
+  activeMines: (state.activeMines || []).map((m) => ({ ...m })),
+  minesBoughtThisWave: state.minesBoughtThisWave || 0,
   boostsInventory: { ...state.boostsInventory },
   bonusTowerLimits: { ...(state.bonusTowerLimits || { gun: 0, bomb: 0, frost: 0, mlrs: 0 }) },
   towers: towersSnapshot.map((t) => {
@@ -581,8 +589,9 @@ export const useGameStore = create((set, get) => ({
   napalmStrikes: [], // Активные вылеты штурмовика
   napalmZones: [],   // Горящие квадраты дороги
 
-  activeMine: null,           // Объект установленной на дороге мины { id, x, y, size, damage, blastRadius }
-  mineBoughtThisWave: false,  // Покупалась ли мина в текущей волне (лимит 1 на волну, не копится)
+  activeMines: [],
+  minesBoughtThisWave: 0,
+
 
 
 
@@ -708,8 +717,8 @@ export const useGameStore = create((set, get) => ({
       hp: 2000,
       maxHp: 2000,
       size: 55,
-      damage: 30,
-      reward: 80,
+      damage: 10,
+      reward: 280,
       scoreReward: 65,
       spritePath: './goliaf.png',
       bloodColor: '#043d17',
@@ -1091,9 +1100,7 @@ export const useGameStore = create((set, get) => ({
     }
 
     if (type === 'mine') {
-      if (state.activeMine || state.mineBoughtThisWave) {
-        return { selectedTowerType: null, buildPreview: null, isAimingRocket: false };
-      }
+      if (getRemainingMines(state) <= 0) return { selectedTowerType: null, buildPreview: null, isAimingRocket: false }; // (или return { selectedTowerType: null, buildPreview: null, isAimingRocket: false } в selectTowerToBuild)
     }
 
     if (towerData?.isHedgehog && getRemainingHedgehogs(state) <= 0) {
@@ -1213,7 +1220,7 @@ export const useGameStore = create((set, get) => ({
 
     // Примагничивание противотанковой мины к полотну дороги
     if (towerData.isMine) {
-      if (state.activeMine || state.mineBoughtThisWave) return {};
+      if (getRemainingMines(state) <= 0) return {}; // (или return { selectedTowerType: null, buildPreview: null, isAimingRocket: false } в selectTowerToBuild)
 
       let bestRoadX = clickX;
       let bestRoadY = clickY;
@@ -1425,8 +1432,9 @@ export const useGameStore = create((set, get) => ({
     }
 
     // Установка противотанковой мины
+    // Установка противотанковой мины (до 2 шт. на волну с номерами 1 и 2)
     if (towerData.isMine) {
-      if (state.activeMine || state.mineBoughtThisWave) {
+      if (getRemainingMines(state) <= 0) {
         return { buildPreview: null, selectedTowerType: null };
       }
 
@@ -1435,8 +1443,21 @@ export const useGameStore = create((set, get) => ({
         return {};
       }
 
+      const currentMines = state.activeMines || [];
+      const tooCloseToOtherMine = currentMines.some(
+        (m) => Math.hypot(buildPreview.x - m.x, buildPreview.y - m.y) < 42
+      );
+      if (tooCloseToOtherMine) {
+        pushErrorText("РЯДОМ ЕСТЬ МИНА");
+        return {};
+      }
+
+      // Присваиваем свободный номер: 1 или 2
+      const slotNumber = currentMines.some((m) => m.slot === 1) ? 2 : 1;
+
       const newMine = {
         id: Math.random(),
+        slot: slotNumber,
         x: buildPreview.x,
         y: buildPreview.y,
         size: towerData.size,
@@ -1444,14 +1465,17 @@ export const useGameStore = create((set, get) => ({
         blastRadius: towerData.blastRadius || 75
       };
 
+      const nextMines = [...currentMines, newMine].sort((a, b) => a.slot - b.slot);
+
       return {
-        activeMine: newMine,
-        mineBoughtThisWave: true,
+        activeMines: nextMines,
+        minesBoughtThisWave: (state.minesBoughtThisWave || 0) + 1,
         gold: gold - buildPreview.cost,
         buildPreview: null,
         selectedTowerType: null
       };
     }
+
 
 
 
@@ -1553,8 +1577,13 @@ export const useGameStore = create((set, get) => ({
   }),
 
 
-  detonateMine: () => set((state) => {
-    const mine = state.activeMine;
+  detonateMine: (targetSlot = null) => set((state) => {
+    const mines = state.activeMines || [];
+    if (mines.length === 0) return {};
+
+    const mine = targetSlot !== null
+      ? mines.find((m) => m.slot === targetSlot)
+      : mines[0];
     if (!mine) return {};
 
     const blastRadius = mine.blastRadius || 75;
@@ -1594,12 +1623,11 @@ export const useGameStore = create((set, get) => ({
           }
         }
 
-        // Если миной подорвана Королева Улья — выпускаем 2 жуков её вида
         if (enemy.type === 'boss' && enemy.bossSpeciesSource) {
           const childType = enemy.bossSpeciesSource;
           const baseChildTemplate = state.enemyTypes[childType];
           const levelBaseDifficulty = 1 + ((state.currentLevel || 1) - 1) * 0.35;
-          const levelGrowthRate = 0.10 + ((state.currentLevel || 1) - 1) * 0.02;
+          const levelGrowthRate = (state.currentLevel || 1) >= 6 ? 0.10 : (0.10 + ((state.currentLevel || 1) - 1) * 0.02);
           const currentLvlWave = Math.max(0, (state.levelWaveNumber || 1) - 1);
           const difficultyMultiplier = +(levelBaseDifficulty + currentLvlWave * levelGrowthRate).toFixed(2);
           const childHp = Math.round(baseChildTemplate.hp * difficultyMultiplier);
@@ -1652,7 +1680,6 @@ export const useGameStore = create((set, get) => ({
       ...spawnedChildren
     ];
 
-    // Анимация мощного взрыва и кратер на месте мины
     newExplosions.push({
       id: Math.random(),
       x: mine.x,
@@ -1682,7 +1709,7 @@ export const useGameStore = create((set, get) => ({
     ];
 
     return {
-      activeMine: null,
+      activeMines: mines.filter((m) => m.id !== mine.id),
       enemies: survivingEnemies,
       explosions: newExplosions,
       scorches: nextScorches,
@@ -1692,6 +1719,7 @@ export const useGameStore = create((set, get) => ({
       killedStats: nextKilledStats
     };
   }),
+
 
 
 
@@ -1847,14 +1875,15 @@ export const useGameStore = create((set, get) => ({
     const pad = getShiftedLevelData(state.currentLevel).napalmPad;
     if (!pad) return {};
 
-    // 1. Находим ближайшую точку на трассе и определяем направление движения жуков (вперёд по пути)
-    let bestPath = state.roadPaths;
+    const paths = state.roadPaths || [];
+    let bestPath = paths[0] || [{ x: targetX, y: targetY }];
     let bestSegIdx = 0;
     let snapX = targetX;
     let snapY = targetY;
     let minDist = Infinity;
 
-    state.roadPaths.forEach((path) => {
+    paths.forEach((path) => {
+      if (!Array.isArray(path) || path.length < 2) return;
       for (let i = 0; i < path.length - 1; i++) {
         const p1 = path[i];
         const p2 = path[i + 1];
@@ -1877,8 +1906,6 @@ export const useGameStore = create((set, get) => ({
       }
     });
 
-    // Шагаем по ломаной пути НАЗАД (в сторону старта врагов) на 60 px и 120 px,
-    // чтобы горел выбранный квадрат + квадрат(ы) перед ним навстречу рою
     const stepBackAlongPath = (startX, startY, segIdx, distBack) => {
       let cx = startX;
       let cy = startY;
@@ -1886,6 +1913,7 @@ export const useGameStore = create((set, get) => ({
       let rem = distBack;
       while (idx >= 0 && rem > 0) {
         const prevPt = bestPath[idx];
+        if (!prevPt) break;
         const dx = prevPt.x - cx;
         const dy = prevPt.y - cy;
         const segLen = Math.hypot(dx, dy);
@@ -1903,7 +1931,6 @@ export const useGameStore = create((set, get) => ({
       return { x: cx, y: cy };
     };
 
-    // Шагаем по ломаной пути НАЗАД на 60, 120 и 180 px
     const sq1 = { x: snapX, y: snapY };
     const sq2 = stepBackAlongPath(snapX, snapY, bestSegIdx, 60);
     const squares = [sq1, sq2];
@@ -1913,31 +1940,34 @@ export const useGameStore = create((set, get) => ({
       squares.push(stepBackAlongPath(snapX, snapY, bestSegIdx, 180));
     }
 
-    // Расчёт характеристик от уровня башни (+25% урона и +1 сек за уровень)
+    const segP1 = bestPath[bestSegIdx] || { x: snapX, y: snapY };
+    const segP2 = bestPath[bestSegIdx + 1] || segP1;
+    let runAngle = Math.atan2(segP2.y - segP1.y, segP2.x - segP1.x);
+    if (segP2.x === segP1.x && segP2.y === segP1.y) runAngle = 0;
+
     const lvl = airfield.level || 1;
     let tickDamage = Math.round(20 * Math.pow(1.18, lvl - 1));
     let durationFrames = (20 + (lvl - 1)) * 60;
     let fireSlowFactor = 1;
 
     if (airfield.specialization === 'napalm_inferno') {
-      tickDamage = 65; // 650 ед/сек
-      durationFrames = 28 * 60; // 28 сек
-      fireSlowFactor = 0.75; // Замедление в огне на 30%
+      tickDamage = 65;
+      durationFrames = 28 * 60;
+      fireSlowFactor = 0.75;
     } else if (airfield.specialization === 'napalm_carpet') {
-      tickDamage = 45; // 450 ед/сек на 4 квадрата
-      durationFrames = 25 * 60; // 25 сек
+      tickDamage = 45;
+      durationFrames = 25 * 60;
     }
-
 
     const newStrike = {
       id: Math.random(),
-      phase: 'takeoff', // 'takeoff' -> 'bombing_run' -> 'return'
+      phase: 'takeoff',
       timer: 0,
       padX: pad.x,
       padY: pad.y,
       x: pad.x,
       y: pad.y,
-      angle: Math.PI, // На старте носом влево
+      angle: Math.PI,
       scale: 1,
       runAngle,
       targetX: snapX,
@@ -1959,6 +1989,7 @@ export const useGameStore = create((set, get) => ({
       isAimingNapalm: false
     };
   }),
+
 
 
 
@@ -2076,8 +2107,8 @@ export const useGameStore = create((set, get) => ({
       bullets: [],
       enemies: [],
       spawnQueue: [],
-      activeMine: null,
-      mineBoughtThisWave: false,
+      activeMines: [],
+      minesBoughtThisWave: 0,
       unlockedWeaponModal: unlockInfo,
       isSupplyDropOpen: !unlockInfo,
       emergencyStrikeUsed: false,
@@ -2236,7 +2267,7 @@ export const useGameStore = create((set, get) => ({
       spawnTimer: 0,
       waveTimer: 0,
       waveActive: true,
-      mineBoughtThisWave: Boolean(state.activeMine),
+      minesBoughtThisWave: (state.activeMines || []).length,
       explosions: initialExplosions,
       activeHoleIndex: holeIndex,
       emergencyStrikeUsed: false,
@@ -2268,8 +2299,8 @@ export const useGameStore = create((set, get) => ({
       cakeHp: 100,
       maxCakeHp: 100,
       waveTimer: getWavePrepTimer(0),
-      activeMine: null,
-      mineBoughtThisWave: false,
+      activeMines: [],
+      minesBoughtThisWave: 0,
       waveActive: false,
       emergencyStrikeUsed: false, isEmergencyAdOpen: false, emergencyTarget: null, emergencyCooldown: 0,
       gameOver: false,
@@ -2418,7 +2449,7 @@ export const useGameStore = create((set, get) => ({
           });
         }
       }
-      state.mineBoughtThisWave = Boolean(state.activeMine);
+      state.minesBoughtThisWave = (state.activeMines || []).length;
       spawnData.explosions = autoExplosions; // 
     }
     let currentEnemies = spawnData.enemies;
@@ -2758,7 +2789,6 @@ export const useGameStore = create((set, get) => ({
                 animSpeed: 8 + Math.floor(Math.random() * 4)
               }));
 
-
               nextNapalmZones.push({
                 id: Math.random() + sqIdx,
                 x: sq.x,
@@ -2767,13 +2797,12 @@ export const useGameStore = create((set, get) => ({
                 timer: s.durationFrames,
                 maxTimer: s.durationFrames,
                 tickDamage: s.tickDamage,
-                fireSlowFactor: s.fireSlowFactor || 1, // <-- ДОБАВЬ ЭТУ СТРОКУ
+                fireSlowFactor: s.fireSlowFactor || 1,
                 damageTickCounter: 0,
                 subFires
               });
             });
 
-            // Вспышка взрыва при сбросе баков
             nextExplosions.push({
               id: Math.random(),
               x: s.targetX,
@@ -2790,11 +2819,10 @@ export const useGameStore = create((set, get) => ({
             });
           }
 
-          // Когда улетел за пределы холста (920x600) — переходим к возврату на базу
-          if (s.x < -120 || s.x > 1040 || s.y < -120 || s.y > 720) {
+          // Уходим на посадку ТОЛЬКО после того, как бомбы уже сброшены и самолёт улетел за край экрана!
+          if (s.dropped && (s.x < -120 || s.x > 1040 || s.y < -120 || s.y > 720)) {
             s.phase = 'return';
             s.timer = 0;
-            // Заходим со стороны базы (справа) на посадку
             s.x = 980;
             s.y = s.padY;
             s.angle = Math.PI;
@@ -2802,6 +2830,7 @@ export const useGameStore = create((set, get) => ({
           }
           return s;
         }
+
 
         // Фаза 3: Возврат на посадочную площадку и снижение
         if (s.phase === 'return') {
@@ -2982,6 +3011,7 @@ export const useGameStore = create((set, get) => ({
     let activeHoleIndex = state.activeHoleIndex;
     let nextTransitionTimer = state.transitionDelayTimer || 0;
     let nextHedgehogsPlacedThisWave = state.hedgehogsPlacedThisWave || 0;
+    let nextMinesBoughtThisWave = state.minesBoughtThisWave || 0;
 
     if (waveActive && spawnData.spawnQueue.length === 0 && finalAliveEnemies.length === 0) {
       const currentLvlConfig = LEVELS_CONFIG[state.currentLevel];
@@ -3058,6 +3088,7 @@ export const useGameStore = create((set, get) => ({
         waveActive = false;
         activeHoleIndex = null;
         nextHedgehogsPlacedThisWave = 0;
+        nextMinesBoughtThisWave = (state.activeMines || []).length; // <-- СБРОС НА НОВУЮ ВОЛНУ (0, если взорваны; 1, если 1 осталась)
         nextExplosions = nextExplosions.filter(e => e.id !== 'road_hole_effect');
         waveTimer = getWavePrepTimer(state.levelWaveNumber);
 
@@ -3071,7 +3102,8 @@ export const useGameStore = create((set, get) => ({
           score: nextScore,
           hedgehogs: nextHedgehogs,
           killedStats: nextKilledStats,
-          droppedItems: finalDroppedItems
+          droppedItems: finalDroppedItems,
+          minesBoughtThisWave: nextMinesBoughtThisWave
         };
         state.waveCheckpoint = createWaveCheckpoint(
           prepStateSnapshot,
@@ -3115,7 +3147,7 @@ export const useGameStore = create((set, get) => ({
       shieldFlashTimer: nextShieldFlash,
       towers: towersAfterAirfield,
       napalmStrikes: nextNapalmStrikes,
-      mineBoughtThisWave: state.mineBoughtThisWave,
+      minesBoughtThisWave: nextMinesBoughtThisWave,
       hedgehogsPlacedThisWave: nextHedgehogsPlacedThisWave,
       napalmZones: activeNapalmZones,
 
@@ -3187,8 +3219,8 @@ export const useGameStore = create((set, get) => ({
       napalmStrikes: [],
       napalmZones: [],
       hedgehogsPlacedThisWave: 0,
-      activeMine: cp.activeMine ? { ...cp.activeMine } : null,
-      mineBoughtThisWave: Boolean(cp.mineBoughtThisWave),
+      activeMines: (cp.activeMines || []).map((m) => ({ ...m })),
+      minesBoughtThisWave: cp.minesBoughtThisWave || 0,
       hedgehogs: (cp.hedgehogs || []).map((h) => ({
         ...h,
         hitEnemyIds: [...h.hitEnemyIds]
