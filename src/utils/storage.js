@@ -2,9 +2,6 @@ import bridge from '@vkontakte/vk-bridge';
 
 const STORAGE_KEY = 'star_swarm_save_v1';
 
-/**
- * Сохраняет прогресс игрока в облачное хранилище ВКонтакте и localStorage
- */
 export const saveProgress = async (maxUnlockedLevel, highScore = 0) => {
   try {
     const prev = await loadProgress();
@@ -23,9 +20,6 @@ export const saveProgress = async (maxUnlockedLevel, highScore = 0) => {
   }
 };
 
-/**
- * Загружает прогресс игрока при запуске игры
- */
 export const loadProgress = async () => {
   let localData = { maxUnlockedLevel: 1, highScore: 0 };
   try {
@@ -37,7 +31,7 @@ export const loadProgress = async () => {
 
   try {
     const res = await bridge.send('VKWebAppStorageGet', {
-      keys: [STORAGE_KEY]index.html
+      keys: [STORAGE_KEY]
     });
 
     const item = res?.keys?.find((k) => k.key === STORAGE_KEY);
