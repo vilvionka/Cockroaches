@@ -1,58 +1,24 @@
-// Полноэкранная реклама (между уровнями)
-export const showFullscreenAd = (onComplete) => {
-  if (!window.ysdk?.adv) {
-    console.log('[DEV] Имитация межстраничной рекламы Яндекс Игр');
-    if (onComplete) onComplete();
-    return;
-  }
+import bridge from '@vkontakte/vk-bridge';
 
-  window.ysdk.features?.GameplayAPI?.stop();
+/**
+ * Показ рекламы с вознаграждением (Rewarded Video) во ВКонтакте
+ * @param {Function} onRewarded - коллбэк, вызываемый после успешного просмотра рекламы
+ * @param {Function} onCloseOrError - коллбэк при закрытии без награды или ошибке
+ */
+export const showRewardedAd = async (onRewarded, onCloseOrError) => {
+  try {
+    // Проверяем и показываем видеорекламу за вознаграждение VK
+    const data = await bridge.send('VKWebAppShowNativeAds', {
+      ad_format: 'reward'
+    });
 
-  window.ysdk.adv.showFullscreenAdv({
-    callbacks: {
-      onClose: () => {
-        window.ysdk.features?.GameplayAPI?.start();
-        if (onComplete) onComplete();
-      },
-      onError: (err) => {
-        console.warn('Fullscreen ad error:', err);
-        window.ysdk.features?.GameplayAPI?.start();
-        if (onComplete) onComplete();
-      }
+    if (data && data.result) {
+      if (onRewarded) onRewarded();
+    } else {
+      if (onCloseOrError) onCloseOrError();
     }
-  });
-};
-
-// Видео за вознаграждение (экстренный ракетный удар с базы)
-export const showRewardedAd = ({ onRewarded, onClose }) => {
-  if (!window.ysdk?.adv) {
-    console.log('[DEV] Имитация рекламы за вознаграждение — удар подтверждён');
-    if (onRewarded) onRewarded();
-    if (onClose) onClose();
-    return;
+  } catch (err) {
+    console.warn('VK Rewarded Ad error or closed:', err);
+    if (onCloseOrError) onCloseOrError();
   }
-
-  let rewarded = false;
-  window.ysdk.features?.GameplayAPI?.stop();
-
-  window.ysdk.adv.showRewardedVideo({
-    callbacks: {
-      onOpen: () => {
-        window.ysdk.features?.GameplayAPI?.stop();
-      },
-      onRewarded: () => {
-        rewarded = true;
-      },
-      onClose: () => {
-        window.ysdk.features?.GameplayAPI?.start();
-        if (rewarded && onRewarded) onRewarded();
-        if (onClose) onClose();
-      },
-      onError: (err) => {
-        console.warn('Rewarded ad error:', err);
-        window.ysdk.features?.GameplayAPI?.start();
-        if (onClose) onClose();
-      }
-    }
-  });
 };
