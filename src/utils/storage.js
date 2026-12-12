@@ -2,6 +2,16 @@ import bridge from '@vkontakte/vk-bridge';
 
 const STORAGE_KEY = 'star_swarm_save_v1';
 
+export const initPlayerStorage = async () => {
+  try {
+    await bridge.send('VKWebAppInit');
+  } catch (err) {
+    console.warn('VK storage init:', err);
+  }
+  return true;
+};
+
+
 export const saveProgress = async (maxUnlockedLevel, highScore = 0) => {
   try {
     const prev = await loadProgress();

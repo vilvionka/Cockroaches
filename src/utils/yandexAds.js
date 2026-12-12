@@ -1,13 +1,25 @@
 import bridge from '@vkontakte/vk-bridge';
 
 /**
- * Показ рекламы с вознаграждением (Rewarded Video) во ВКонтакте
- * @param {Function} onRewarded - коллбэк, вызываемый после успешного просмотра рекламы
- * @param {Function} onCloseOrError - коллбэк при закрытии без награды или ошибке
+ * Межстраничная реклама (при переходе между уровнями)
+ */
+export const showFullscreenAd = async (onClose) => {
+  try {
+    await bridge.send('VKWebAppShowNativeAds', {
+      ad_format: 'interstitial'
+    });
+  } catch (err) {
+    console.warn('VK Interstitial Ad error or skipped:', err);
+  } finally {
+    if (onClose) onClose();
+  }
+};
+
+/**
+ * Реклама с вознаграждением (Rewarded Video)
  */
 export const showRewardedAd = async (onRewarded, onCloseOrError) => {
   try {
-    // Проверяем и показываем видеорекламу за вознаграждение VK
     const data = await bridge.send('VKWebAppShowNativeAds', {
       ad_format: 'reward'
     });
