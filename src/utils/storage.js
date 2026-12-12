@@ -37,7 +37,7 @@ export const loadProgress = async () => {
 
   try {
     const res = await bridge.send('VKWebAppStorageGet', {
-      keys: [STORAGE_KEY]
+      keys: [STORAGE_KEY]index.html
     });
 
     const item = res?.keys?.find((k) => k.key === STORAGE_KEY);
