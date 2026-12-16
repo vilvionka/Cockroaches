@@ -12,6 +12,11 @@ export const TopHud = () => {
 
   const [isMuted, setIsMuted] = useState(() => soundManager.isMuted);
 
+  useEffect(() => {
+    setIsMuted(soundManager.isMuted);
+    return soundManager.onMuteChange(setIsMuted);
+  }, []);
+
   const handleToggleMute = () => {
     const nextMuted = soundManager.toggleMute();
     setIsMuted(nextMuted);

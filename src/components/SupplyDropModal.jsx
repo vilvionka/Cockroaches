@@ -106,13 +106,19 @@ export const SupplyDropModal = () => {
   const [pickedIndex, setPickedIndex] = useState(null);
   const [revealOthers, setRevealOthers] = useState(false);
 
+  const isSupplyDropOpen = useGameStore((state) => state.isSupplyDropOpen);
+  const isStoryPaused = useGameStore((state) => state.isStoryPaused);
+
   useEffect(() => {
-    if (isOpen) {
+    if (isSupplyDropOpen) {
       setCases(generateThreeCases());
       setPickedIndex(null);
       setRevealOthers(false);
     }
-  }, [isOpen, currentLevel]);
+  }, [isSupplyDropOpen, currentLevel]);
+
+  if (!isSupplyDropOpen || isStoryPaused || cases.length < 3) return null;
+
 
   if (!isOpen || cases.length < 3) return null;
 

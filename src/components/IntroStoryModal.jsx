@@ -12,33 +12,38 @@ export const IntroStoryModal = ({ gameStarted }) => {
   const enemiesCount = useGameStore((state) => state.enemies.length);
   const towersCount = useGameStore((state) => state.towers.length);
 
-  const [isVisible, setIsVisible] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
-  const dismissedForRunRef = useRef(false);
+  const [dismissed, setDismissed] = useState(false);
+
+  const isFreshLevelOne =
+    currentLevel === 1 && waveNumber === 0 && enemiesCount === 0 && towersCount === 0;
 
   useEffect(() => {
-    if (currentLevel === 1 && waveNumber === 0 && enemiesCount === 0 && towersCount === 0) {
-      if (!isVisible && !dismissedForRunRef.current && gameStarted) {
-        setSlideIdx(0);
-        setIsVisible(true);
-        useGameStore.setState({ isStoryPaused: true });
-      }
-    } else {
-      dismissedForRunRef.current = false;
+    if (!isFreshLevelOne) {
+      setDismissed(false);
+      setSlideIdx(0);
     }
-  }, [gameStarted, currentLevel, waveNumber, enemiesCount, towersCount, isVisible]);
+  }, [isFreshLevelOne]);
 
-  if (!isVisible) return null;
+  const shouldShow = Boolean(gameStarted && isFreshLevelOne && !dismissed);
+
+  useEffect(() => {
+    if (shouldShow && !useGameStore.getState().isStoryPaused) {
+      useGameStore.setState({ isStoryPaused: true });
+    }
+  }, [shouldShow]);
+
+  if (!shouldShow) return null;
 
   const slides = getIntroSlides(lang);
   const slide = slides[slideIdx] || slides[0];
   const isLast = slideIdx === slides.length - 1;
 
   const handleFinish = () => {
-    dismissedForRunRef.current = true;
-    setIsVisible(false);
+    setDismissed(true);
     useGameStore.setState({ isStoryPaused: false });
   };
+
 
   const handleNext = () => {
     if (isLast) {

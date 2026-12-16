@@ -903,17 +903,27 @@ export const useGameStore = create((set, get) => ({
     if (state.gameOver || state.levelTransition) return {};
     const nextPaused = !state.isUserPaused;
 
-    // Сообщаем Яндекс Играм о паузе или возобновлении геймплея
     if (nextPaused) {
       window.ysdk?.features?.GameplayAPI?.stop();
       crazyGames.gameplayStop();
+      soundManager.pauseMusicBySystem();
+      soundManager.stopAllSfx();
     } else {
       window.ysdk?.features?.GameplayAPI?.start();
       crazyGames.gameplayStart();
+      if (!soundManager.isMuted) {
+        if (state.gameOver) {
+          soundManager.playGameOverMusic();
+        } else {
+          soundManager.resumeBgMusic();
+        }
+      }
     }
 
     return { isUserPaused: nextPaused };
   }),
+
+
 
   pauseBySystem: () => set((state) => {
     if (
@@ -930,7 +940,10 @@ export const useGameStore = create((set, get) => ({
 
     window.ysdk?.features?.GameplayAPI?.stop();
     crazyGames.gameplayStop();
+    soundManager.pauseMusicBySystem();
+    soundManager.stopAllSfx();
     return { isUserPaused: true };
+
   }),
 
 

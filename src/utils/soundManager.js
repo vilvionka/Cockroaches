@@ -45,7 +45,14 @@ class SoundManager {
     this.gameOverMusic = null;
     this.musicStarted = false;
     this.wasMusicPlayingBeforeHide = false;
+    this.muteListeners = new Set();
   }
+
+  onMuteChange(listener) {
+    this.muteListeners.add(listener);
+    return () => this.muteListeners.delete(listener);
+  }
+
 
   initMusic() {
     if (this.bgMusic) return;
@@ -144,16 +151,33 @@ class SoundManager {
   }
 
   resumeMusicBySystem() {
-    if (!this.wasMusicPlayingBeforeHide || this.isMuted) return;
+    if (this.isMuted) return;
+
+    const state = window.__GAME_STORE_STATE__?.();
+    if (
+      state?.isUserPaused ||
+      state?.isStoryPaused ||
+      state?.isSupplyDropOpen ||
+      state?.isEmergencyAdOpen ||
+      state?.unlockedWeaponModal ||
+      state?.levelTransition
+    ) {
+      return;
+    }
+
     const target = this.wasMusicPlayingBeforeHide;
     this.wasMusicPlayingBeforeHide = false;
 
-    if (target === 'bg' && this.bgMusic) {
-      this.bgMusic.play().catch(() => { });
-    } else if (target === 'gameover' && this.gameOverMusic) {
+    if (target === 'gameover' && this.gameOverMusic) {
       this.gameOverMusic.play().catch(() => { });
+    } else if (target === 'bg' || this.musicStarted) {
+      this.resumeBgMusic();
     }
   }
+
+
+
+
 
   toggleMute() {
     this.isMuted = !this.isMuted;
@@ -181,7 +205,9 @@ class SoundManager {
       }
     }
 
+    this.muteListeners.forEach((fn) => fn(this.isMuted));
     return this.isMuted;
+
   }
 
   play(key, customVolumeMul = 1) {

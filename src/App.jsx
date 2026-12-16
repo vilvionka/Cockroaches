@@ -204,7 +204,8 @@ function App() {
           <BattleRadioToast />
           <LevelCompleteModal />
           <UnlockWeaponModal />
-          <SupplyDropModal />
+          {!isStoryPaused && <SupplyDropModal />}
+
           <IntroStoryModal gameStarted={gameStarted} />
           <EmergencyStrikeModal />
         </div>
