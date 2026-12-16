@@ -14,6 +14,21 @@ class CrazyGamesAdapter {
         await window.CrazyGames.SDK.init();
         this.sdk = window.CrazyGames.SDK;
         this.isAvailable = true;
+
+        // Поддержка системного отключения звука от CrazyGames (muteAudio)
+        const applySdkAudioSetting = (settings) => {
+          if (settings && typeof settings.muteAudio === 'boolean') {
+            if (settings.muteAudio && !soundManager.isMuted) {
+              soundManager.toggleMute();
+            } else if (!settings.muteAudio && soundManager.isMuted) {
+              soundManager.toggleMute();
+            }
+          }
+        };
+
+        applySdkAudioSetting(this.sdk.game.settings);
+        this.sdk.game.addSettingsChangeListener(applySdkAudioSetting);
+
         console.log('CrazyGames SDK v3 initialized');
       } catch (err) {
         console.warn('CrazyGames SDK init skipped (local/other platform):', err);
