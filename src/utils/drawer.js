@@ -1153,21 +1153,12 @@ export const drawFlyingRockets = (ctx, flyingRockets) => {
     ctx.fillStyle = gradient;
     ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
 
-    // 👈 ОТРИСОВКА КАРТИНКИ РАКЕТЫ
-    if (assets.silo_rocket?.loaded) {
-      const size = r.spec === 'nuke' ? 32 : 24; // Ядерная МБР чуть крупнее обычной
-      ctx.drawImage(
-        assets.silo_rocket.img,
-        -size / 2, // Центрируем по оси X
-        -size / 2, // Центрируем по оси Y
-        size,
-        size
-      );
-    } else {
-      // Заглушка, если картинка не загрузилась
-      ctx.fillStyle = r.spec === 'nuke' ? '#FF3D00' : '#ECEFF1';
-      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
-    }
+    // Отрисовка ракеты
+    ctx.fillStyle = r.spec === 'nuke' ? '#FF3D00' : '#ECEFF1';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+
 
     ctx.restore();
   });
