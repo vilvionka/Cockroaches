@@ -6,7 +6,6 @@ export const assets = {
   base: { img: new Image(), loaded: false },
   rocketPad: { img: new Image(), loaded: false },
   scorchCrater: { img: new Image(), loaded: false },
-  silo_rocket: { img: new Image(), loaded: false },
   roadStraight: { img: new Image(), loaded: false },
   roadCorner: { img: new Image(), loaded: false },
   roadTJunction: { img: new Image(), loaded: false },
@@ -96,7 +95,6 @@ export const preloadAllAssets = (onProgress) => {
     });
     register(assets.base, './base.png');
     register(assets.scorchCrater, './scorch_crater.png');
-    register(assets.silo_rocket, './silo_rocket.png');
     register(assets.roadStraight, './road_straight.png');
     register(assets.roadCorner, './road_corner.png');
     register(assets.roadTJunction, './road_t_junction.png');
