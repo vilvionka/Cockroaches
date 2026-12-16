@@ -25,7 +25,7 @@ export const StartScreen = ({ onStartGame }) => {
     const initGameAndAssets = async () => {
       await Promise.race([
         crazyGames.init(),
-        new Promise((resolve) => setTimeout(resolve, 5000))
+        new Promise((resolve) => setTimeout(resolve, 12000))
       ]);
 
 
