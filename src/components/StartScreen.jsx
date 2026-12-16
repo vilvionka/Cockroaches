@@ -2,7 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { preloadAllAssets } from '../utils/assetLoader';
 import { initPlayerStorage, loadProgress } from '../utils/storage';
 import { useGameStore } from '../store/gameStore';
+import { translate } from '../i18n';
+import { soundManager } from '../utils/soundManager';
 import styles from '../App.module.css';
+import { crazyGames } from '../utils/crazyGames';
+
 
 export const StartScreen = ({ onStartGame }) => {
   const [progress, setProgress] = useState(0);
@@ -12,34 +16,52 @@ export const StartScreen = ({ onStartGame }) => {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
+  const lang = useGameStore((state) => state.lang);
+  const setLang = useGameStore((state) => state.setLang);
+
   useEffect(() => {
     let isMounted = true;
 
     const initGameAndAssets = async () => {
-      // 1. Предзагружаем картинки
+      await Promise.race([
+        crazyGames.init(),
+        new Promise((resolve) => setTimeout(resolve, 1500))
+      ]);
+
+      crazyGames.loadingStart();
+
       await preloadAllAssets((percent) => {
         if (isMounted) setProgress(percent);
       });
 
-      // 2. Инициализируем Яндекс SDK и профиль игрока
+      crazyGames.loadingStop();
+
       if (window.YaGames) {
         try {
           const ysdk = await window.YaGames.init();
           window.ysdk = ysdk;
           await initPlayerStorage(ysdk);
           ysdk.features.LoadingAPI?.ready();
+
+          if (!localStorage.getItem('star_swarm_lang')) {
+            const sdkLang = ysdk.environment?.i18n?.lang;
+            if (sdkLang) {
+              setLang(sdkLang.startsWith('ru') ? 'ru' : 'en');
+            }
+          }
         } catch (err) {
           console.warn('YaGames SDK init skipped:', err);
         }
       }
 
-      // 3. Загружаем сохранённый уровень и применяем его в gameStore
       const saved = await loadProgress();
-      if (saved.savedLevel > 1) {
-        useGameStore.getState().applySavedLevel(saved.savedLevel, saved.savedScore);
+      const loadedLvl = saved.maxUnlockedLevel || saved.savedLevel || 1;
+      const loadedScore = saved.highScore || saved.savedScore || 0;
+      if (loadedLvl > 1) {
+        useGameStore.getState().applySavedLevel(loadedLvl, loadedScore);
         if (isMounted) {
           setHasSavedProgress(true);
-          setSavedLevelNum(saved.savedLevel);
+          setSavedLevelNum(loadedLvl);
         }
       }
 
@@ -53,12 +75,17 @@ export const StartScreen = ({ onStartGame }) => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [setLang]);
+
 
   const handlePlayClick = () => {
+    crazyGames.gameplayStart();
+    soundManager.play('ui_click');
+    soundManager.musicStarted = true;
     window.ysdk?.features?.GameplayAPI?.start();
     onStartGame();
   };
+
 
   const handleConfirmNewGame = async () => {
     if (isResetting) return;
@@ -67,6 +94,8 @@ export const StartScreen = ({ onStartGame }) => {
     setIsResetting(false);
     setShowResetConfirm(false);
     window.ysdk?.features?.GameplayAPI?.start();
+    soundManager.musicStarted = true;
+    crazyGames.gameplayStart();
     onStartGame();
   };
 
@@ -78,14 +107,49 @@ export const StartScreen = ({ onStartGame }) => {
       />
       <div className={styles.start_vignette} />
 
+      {/* Переключатель языка RU / EN в правом верхнем углу */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '16px',
+          right: '20px',
+          zIndex: 10,
+          display: 'flex',
+          gap: '6px'
+        }}
+      >
+        {['ru', 'en'].map((code) => (
+          <button
+            key={code}
+            type="button"
+            onClick={() => setLang(code)}
+            style={{
+              padding: '5px 10px',
+              fontFamily: "'Orbitron', sans-serif",
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              borderRadius: '3px',
+              textTransform: 'uppercase',
+              background: lang === code ? 'rgba(0, 229, 255, 0.22)' : 'rgba(10, 19, 30, 0.75)',
+              border: lang === code ? '1px solid #00e5ff' : '1px solid rgba(100, 124, 148, 0.35)',
+              color: lang === code ? '#00e5ff' : '#8093a6',
+              boxShadow: lang === code ? '0 0 10px rgba(0, 229, 255, 0.35)' : 'none'
+            }}
+          >
+            {code.toUpperCase()}
+          </button>
+        ))}
+      </div>
+
       <div className={styles.start_content}>
-        <div className={styles.start_badge}>ТАКТИЧЕСКАЯ ОБОРОНА СЕКТОРА</div>
-        <h1 className={styles.start_title}>Звёздный Рой</h1>
+        <div className={styles.start_badge}>{translate(lang, 'start.badge')}</div>
+        <h1 className={styles.start_title}>{translate(lang, 'start.title')}</h1>
 
         {!isReady ? (
           <div className={styles.loader_box}>
             <div className={styles.loader_text}>
-              СИНХРОНИЗАЦИЯ СИСТЕМ... <span>{progress}%</span>
+              {translate(lang, 'start.loading')} <span>{progress}%</span>
             </div>
             <div className={styles.loader_bar_bg}>
               <div
@@ -97,7 +161,9 @@ export const StartScreen = ({ onStartGame }) => {
         ) : (
           <div className={styles.start_actions_col}>
             <button onClick={handlePlayClick} className={styles.start_play_btn}>
-              {hasSavedProgress ? `Продолжить (Ур. ${savedLevelNum})` : 'Играть'}
+              {hasSavedProgress
+                ? translate(lang, 'start.continue', { level: savedLevelNum })
+                : translate(lang, 'start.play')}
             </button>
 
             {hasSavedProgress && (
@@ -106,7 +172,7 @@ export const StartScreen = ({ onStartGame }) => {
                 onClick={() => setShowResetConfirm(true)}
                 className={styles.start_new_game_btn}
               >
-                Новая игра
+                {translate(lang, 'start.newGame')}
               </button>
             )}
           </div>
@@ -117,12 +183,12 @@ export const StartScreen = ({ onStartGame }) => {
       {showResetConfirm && (
         <div className={styles.start_confirm_overlay}>
           <div className={styles.start_confirm_card}>
-            <div className={styles.emergency_badge}>ВНИМАНИЕ // ОЧИСТКА ДАННЫХ</div>
+            <div className={styles.emergency_badge}>{translate(lang, 'start.resetBadge')}</div>
             <h2 className={styles.pause_title} style={{ fontSize: '18px', marginBottom: '8px' }}>
-              НАЧАТЬ НОВУЮ ИГРУ?
+              {translate(lang, 'start.resetTitle')}
             </h2>
             <p className={styles.emergency_desc}>
-              Текущий прогресс уровней будет сброшен, а кампания начнётся с 1-го сектора.
+              {translate(lang, 'start.resetDesc')}
             </p>
             <div className={styles.confirm_btn_row}>
               <button
@@ -131,7 +197,7 @@ export const StartScreen = ({ onStartGame }) => {
                 onClick={handleConfirmNewGame}
                 className={styles.confirm_yes_btn}
               >
-                {isResetting ? 'СБРОС...' : 'ДА, СБРОСИТЬ'}
+                {isResetting ? translate(lang, 'start.resetting') : translate(lang, 'start.resetYes')}
               </button>
               <button
                 type="button"
@@ -139,7 +205,7 @@ export const StartScreen = ({ onStartGame }) => {
                 onClick={() => setShowResetConfirm(false)}
                 className={styles.confirm_no_btn}
               >
-                ОТМЕНА
+                {translate(lang, 'start.resetNo')}
               </button>
             </div>
           </div>

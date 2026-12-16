@@ -1,71 +1,107 @@
-const STORAGE_KEY = 'star_swarm_progress_v1';
+// src/utils/storage.js
+import bridge from '@vkontakte/vk-bridge';
+import { crazyGames } from './crazyGames';
 
-let yandexPlayer = null;
+const STORAGE_KEY = 'star_swarm_save_v1';
 
-// Инициализация объекта игрока Яндекс SDK (вызывается на StartScreen)
-export const initPlayerStorage = async (ysdk) => {
-  if (!ysdk) return;
+const isRunningInIframe = () => {
   try {
-    yandexPlayer = await ysdk.getPlayer({ scopes: false });
-  } catch (err) {
-    console.warn('Yandex Player init skipped (guest/local mode):', err);
-  }
-};
-
-// Сохранение достигнутого уровня и счёта
-export const saveProgress = async (level, score = 0) => {
-  const payload = {
-    savedLevel: Math.max(1, level),
-    savedScore: Math.max(0, score),
-    updatedAt: Date.now()
-  };
-
-  // 1. Всегда дублируем в localStorage (для мгновенного доступа и оффлайна)
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    return window.self !== window.top;
   } catch (e) {
-    console.warn('localStorage save error:', e);
-  }
-
-  // 2. Сохраняем в облако Яндекс Игр
-  if (yandexPlayer) {
-    try {
-      await yandexPlayer.setData(payload, true);
-    } catch (e) {
-      console.warn('Yandex cloud save error:', e);
-    }
+    return true;
   }
 };
 
-// Загрузка сохранённого прогресса при входе в игру
+const withTimeout = (promise, ms = 1500) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Storage timeout')), ms))
+  ]);
+
+export const initPlayerStorage = async () => {
+  if (crazyGames.isAvailable || !isRunningInIframe()) return true;
+  try {
+    await withTimeout(bridge.send('VKWebAppInit'), 1500);
+  } catch (err) {
+    console.warn('VK storage init skipped:', err);
+  }
+  return true;
+};
+
+export const saveProgress = async (maxUnlockedLevel, highScore = 0) => {
+  try {
+    const prev = await loadProgress();
+    const nextLevel = Math.max(prev.maxUnlockedLevel || 1, maxUnlockedLevel || 1);
+    const nextScore = Math.max(prev.highScore || 0, highScore || 0);
+    const payload = JSON.stringify({ maxUnlockedLevel: nextLevel, highScore: nextScore });
+
+    localStorage.setItem(STORAGE_KEY, payload);
+
+    // Облако CrazyGames
+    if (crazyGames.isAvailable) {
+      crazyGames.saveData(STORAGE_KEY, payload);
+      return;
+    }
+
+    // Облако ВКонтакте (только если открыто внутри iframe)
+    if (isRunningInIframe()) {
+      await withTimeout(
+        bridge.send('VKWebAppStorageSet', {
+          key: STORAGE_KEY,
+          value: payload
+        }),
+        1500
+      );
+    }
+  } catch (err) {
+    console.warn('Save progress warning:', err);
+  }
+};
+
 export const loadProgress = async () => {
-  let localData = null;
+  let localData = { maxUnlockedLevel: 1, highScore: 0 };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) localData = JSON.parse(raw);
-  } catch (e) {
-    console.warn('localStorage read error:', e);
+  } catch (e) { }
+
+  // Загрузка из облака CrazyGames
+  if (crazyGames.isAvailable) {
+    try {
+      const cgRaw = crazyGames.loadData(STORAGE_KEY);
+      if (cgRaw) {
+        const cgData = JSON.parse(cgRaw);
+        return {
+          maxUnlockedLevel: Math.max(localData.maxUnlockedLevel || 1, cgData.maxUnlockedLevel || 1),
+          highScore: Math.max(localData.highScore || 0, cgData.highScore || 0)
+        };
+      }
+    } catch (e) { }
+    return localData;
   }
 
-  if (yandexPlayer) {
+  // Загрузка из облака ВКонтакте (только внутри iframe)
+  if (isRunningInIframe()) {
     try {
-      const cloudData = await yandexPlayer.getData(['savedLevel', 'savedScore']);
-      if (cloudData && typeof cloudData.savedLevel === 'number') {
-        // Берём максимальный прогресс, если локально игрок успел пройти дальше
-        const bestLevel = Math.max(cloudData.savedLevel, localData?.savedLevel || 1);
-        const bestScore = bestLevel === cloudData.savedLevel
-          ? (cloudData.savedScore || 0)
-          : (localData?.savedScore || 0);
+      const res = await withTimeout(
+        bridge.send('VKWebAppStorageGet', {
+          keys: [STORAGE_KEY]
+        }),
+        1500
+      );
 
-        return { savedLevel: bestLevel, savedScore: bestScore };
+      const item = res?.keys?.find((k) => k.key === STORAGE_KEY);
+      if (item && item.value) {
+        const cloudData = JSON.parse(item.value);
+        return {
+          maxUnlockedLevel: Math.max(localData.maxUnlockedLevel || 1, cloudData.maxUnlockedLevel || 1),
+          highScore: Math.max(localData.highScore || 0, cloudData.highScore || 0)
+        };
       }
-    } catch (e) {
-      console.warn('Yandex cloud load error:', e);
+    } catch (err) {
+      console.warn('Load progress warning:', err);
     }
   }
 
-  return {
-    savedLevel: localData?.savedLevel || 1,
-    savedScore: localData?.savedScore || 0
-  };
+  return localData;
 };

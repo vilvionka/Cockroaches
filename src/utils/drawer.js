@@ -1,6 +1,8 @@
 import { useGameStore } from '../store/gameStore';
 import { assets } from './assetLoader';
 import { LEVELS_CONFIG } from './../store/gameStore';
+import { translate } from '../i18n';
+
 
 // Вспомогательный объект для сохранения углов поворота жуков
 const anglesMap = {};
@@ -390,6 +392,7 @@ export const drawTowers = (ctx, towers) => {
       const isReady = (tower.ammoReady || 0) > 0;
 
       if (isReady) {
+        const readyLabel = translate(storeState.lang, 'canvas.ready');
         const pulse = 0.8 + Math.sin(Date.now() / 180) * 0.2;
         ctx.globalAlpha = pulse;
         ctx.font = 'bold 10px "Orbitron", Arial';
@@ -397,9 +400,9 @@ export const drawTowers = (ctx, towers) => {
         ctx.textBaseline = 'middle';
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 3;
-        ctx.strokeText('ГОТОВ!', tower.x, markerY);
+        ctx.strokeText(readyLabel, tower.x, markerY);
         ctx.fillStyle = '#00e5ff';
-        ctx.fillText('ГОТОВ!', tower.x, markerY);
+        ctx.fillText(readyLabel, tower.x, markerY);
       } else {
         const maxCharge = 1500;
         const chargeLeft = tower.chargeTimer ?? maxCharge;
@@ -1112,12 +1115,14 @@ export const drawRocketPad = (ctx, currentLevel, isSiloSelected = false) => {
     ctx.stroke();
 
     // Подпись над стрелкой
+    const padLabel = translate(useGameStore.getState().lang, 'canvas.buildPad');
     ctx.font = 'bold 10px "Orbitron", Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3;
-    ctx.strokeText('СТРОЙПЛОЩАДКА', pad.x, arrowTopY - 4);
-    ctx.fillText('СТРОЙПЛОЩАДКА', pad.x, arrowTopY - 4);
+    ctx.strokeText(padLabel, pad.x, arrowTopY - 4);
+    ctx.fillText(padLabel, pad.x, arrowTopY - 4);
+
 
     ctx.restore();
   }
@@ -1423,11 +1428,13 @@ export const drawRocketAim = (ctx, aimPos, isValidTarget, blastRadius = 65) => {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(bannerX, bannerY, bannerW, bannerH);
 
+  const lang = useGameStore.getState().lang;
   ctx.font = 'bold 11px "Orbitron", Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#00E5FF';
-  ctx.fillText('ТАП ПО ДОРОГЕ — УДАР | ПО ШАХТЕ / ПКМ — ОТМЕНА', 460, bannerY + bannerH / 2);
+  ctx.fillText(translate(lang, 'canvas.aimBanner'), 460, bannerY + bannerH / 2);
+
 
 
   // 2. САМ ПРИЦЕЛ ПОД КУРСОРОМ (рисуется на ПК при движении мыши)
@@ -1489,10 +1496,13 @@ export const drawRocketAim = (ctx, aimPos, isValidTarget, blastRadius = 65) => {
     ctx.textBaseline = 'top';
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#000000';
-    const label = isValidTarget ? 'УДАР РАЗРЕШЁН' : 'ТОЛЬКО ПО ДОРОГЕ';
+    const label = isValidTarget
+      ? translate(lang, 'canvas.strikeAllowed')
+      : translate(lang, 'canvas.onlyOnRoad');
     ctx.strokeText(label, 0, 28);
     ctx.fillStyle = color;
     ctx.fillText(label, 0, 28);
+
   }
 
   ctx.restore();
@@ -1734,12 +1744,13 @@ export const drawNapalmPad = (ctx, currentLevel, isAirfieldSelected = false) => 
     ctx.fill();
     ctx.stroke();
 
+    const airPadLabel = translate(useGameStore.getState().lang, 'canvas.airfieldPad');
     ctx.font = 'bold 10px "Orbitron", Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3;
-    ctx.strokeText('ВЗЛЁТНАЯ ПЛОЩАДКА', pad.x, arrowTopY - 4);
-    ctx.fillText('ВЗЛЁТНАЯ ПЛОЩАДКА', pad.x, arrowTopY - 4);
+    ctx.strokeText(airPadLabel, pad.x, arrowTopY - 4);
+    ctx.fillText(airPadLabel, pad.x, arrowTopY - 4);
     ctx.restore();
   }
 };
@@ -2001,14 +2012,16 @@ export const drawMineDetonateButton = (ctx, activeMines, cakePoint) => {
     ctx.fillText('2', rightCenterX, cy + 0.5);
   } else {
     // Одна мина: круглая кнопка с надписью «ВЗРЫВ»
+    const blastLabel = translate(useGameStore.getState().lang, 'canvas.detonateBtn');
     ctx.font = 'bold 8px "Orbitron", Arial';
     ctx.fillStyle = '#FFFFFF';
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
     ctx.lineWidth = 2.5;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.strokeText('ВЗРЫВ', cx, cy + 0.5);
-    ctx.fillText('ВЗРЫВ', cx, cy + 0.5);
+    ctx.strokeText(blastLabel, cx, cy + 0.5);
+    ctx.fillText(blastLabel, cx, cy + 0.5);
+
   }
 
   ctx.restore();

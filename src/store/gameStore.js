@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import * as helpers from './gameHelpers';
 import { loadLevelDecor } from '../utils/assetLoader';
 import { saveProgress } from '../utils/storage';
+import { detectDefaultLang, translate } from '../i18n';
+import { soundManager } from '../utils/soundManager';
+import { crazyGames } from '../utils/crazyGames';
+
+
+
 
 
 export const LEVEL_UNLOCK_INFO = {
@@ -520,6 +526,16 @@ const getWavePrepTimer = (completedLevelWaves = 0) => {
 export const useGameStore = create((set, get) => ({
   // Системные переменные уровней
   currentLevel: 1,
+  lang: detectDefaultLang(),
+  setLang: (newLang) => {
+    try {
+      localStorage.setItem('star_swarm_lang', newLang);
+    } catch (e) {
+      // ignore
+    }
+    set({ lang: newLang });
+  },
+
   levelWaveNumber: 0, // Волна конкретно на этом уровне (1, 2, 3...)
   waveNumber: 0,      // Общая сквозная волна игры для масштабирования силы жуков
   levelTransition: false,
@@ -890,8 +906,10 @@ export const useGameStore = create((set, get) => ({
     // Сообщаем Яндекс Играм о паузе или возобновлении геймплея
     if (nextPaused) {
       window.ysdk?.features?.GameplayAPI?.stop();
+      crazyGames.gameplayStop();
     } else {
       window.ysdk?.features?.GameplayAPI?.start();
+      crazyGames.gameplayStart();
     }
 
     return { isUserPaused: nextPaused };
@@ -911,6 +929,7 @@ export const useGameStore = create((set, get) => ({
     }
 
     window.ysdk?.features?.GameplayAPI?.stop();
+    crazyGames.gameplayStop();
     return { isUserPaused: true };
   }),
 
@@ -1187,7 +1206,7 @@ export const useGameStore = create((set, get) => ({
       }
 
       if (minDist > 65) return {};
-
+      soundManager.play('tower_build')
       return {
         buildPreview: {
           type: selectedTowerType,
@@ -1249,6 +1268,7 @@ export const useGameStore = create((set, get) => ({
 
       if (minDist > 65) return {};
 
+      soundManager.play('tower_build')
       return {
         buildPreview: {
           type: selectedTowerType,
@@ -1343,14 +1363,14 @@ export const useGameStore = create((set, get) => ({
 
     if (towerData.isHedgehog) {
       if (getRemainingHedgehogs(state) <= 0) {
-        pushErrorText("ЛИМИТ ЕЖЕЙ");
+        pushErrorText(translate(state.lang, 'canvas.errLimitHedgehog'));
         return { buildPreview: null, selectedTowerType: null };
       }
     } else if (towerData.baseLimit !== undefined) {
       const maxAllowed = getMaxTowerLimit(buildPreview.type, currentLevel, state.bonusTowerLimits);
       const builtCount = towers.filter((t) => t.type === buildPreview.type).length;
       if (builtCount >= maxAllowed) {
-        pushErrorText("ЛИМИТ БАШЕН");
+        pushErrorText(translate(state.lang, 'canvas.errLimitTower'));
         return { buildPreview: null, selectedTowerType: null };
       }
     }
@@ -1381,9 +1401,9 @@ export const useGameStore = create((set, get) => ({
         });
 
         if (nodeNearbyButFull) {
-          pushErrorText("ЛИМИТ ПОДКЛЮЧЕНИЙ");
+          pushErrorText(translate(state.lang, 'canvas.errLimitConnections'));
         } else {
-          pushErrorText("НЕТ СВЯЗИ");
+          pushErrorText(translate(state.lang, 'canvas.errNoSignal'));
         }
         return {};
       }
@@ -1398,7 +1418,7 @@ export const useGameStore = create((set, get) => ({
 
 
       if (buildPreview.x < 145 || buildPreview.x > basePoint.x - 95) {
-        pushErrorText("НЕДОПУСТИМАЯ ЗОНА");
+        pushErrorText(translate(state.lang, 'canvas.errInvalidZone'));
         return {};
       }
 
@@ -1406,7 +1426,7 @@ export const useGameStore = create((set, get) => ({
         (h) => Math.hypot(buildPreview.x - h.x, buildPreview.y - h.y) < 42
       );
       if (tooCloseToOtherHedgehog) {
-        pushErrorText("РЯДОМ ЕСТЬ ЁЖ");
+        pushErrorText(translate(state.lang, 'canvas.errNearHedgehog'));
         return {};
       }
 
@@ -1439,7 +1459,7 @@ export const useGameStore = create((set, get) => ({
       }
 
       if (buildPreview.x < 145 || buildPreview.x > basePoint.x - 95) {
-        pushErrorText("НЕДОПУСТИМАЯ ЗОНА");
+        pushErrorText(translate(state.lang, 'canvas.errInvalidZone'));
         return {};
       }
 
@@ -1448,7 +1468,7 @@ export const useGameStore = create((set, get) => ({
         (m) => Math.hypot(buildPreview.x - m.x, buildPreview.y - m.y) < 42
       );
       if (tooCloseToOtherMine) {
-        pushErrorText("РЯДОМ ЕСТЬ МИНА");
+        pushErrorText(translate(state.lang, 'canvas.errNearMine'));
         return {};
       }
 
@@ -1491,7 +1511,7 @@ export const useGameStore = create((set, get) => ({
       if (buildPreview.x >= cakePoint.x - baseSafetyWidth &&
         buildPreview.y >= cakePoint.y - baseSafetyHeight &&
         buildPreview.y <= cakePoint.y + baseSafetyHeight) {
-        pushErrorText("БЛИЗКО К БАЗЕ");
+        pushErrorText(translate(state.lang, 'canvas.errNearBase'));
         return {};
       }
 
@@ -1499,7 +1519,7 @@ export const useGameStore = create((set, get) => ({
       // Проверка: Не пытаемся ли поставить прямо НА полотно дороги
       for (let path of roadPaths) {
         if (helpers.checkIsOnRoad(buildPreview.x, buildPreview.y, path)) {
-          pushErrorText("НА ДОРОГЕ НЕЛЬЗЯ");
+          pushErrorText(translate(state.lang, 'canvas.errOnRoad'));
           return {};
         }
       }
@@ -1510,7 +1530,7 @@ export const useGameStore = create((set, get) => ({
         const existingTower = towers[i];
         const dist = Math.sqrt((buildPreview.x - existingTower.x) ** 2 + (buildPreview.y - existingTower.y) ** 2);
         if (dist < minSpacingBetweenTowers) {
-          pushErrorText("РЯДОМ ЕСТЬ БАШНЯ");
+          pushErrorText(translate(state.lang, 'canvas.errNearTower'));
           return {};
         }
       }
@@ -1567,6 +1587,7 @@ export const useGameStore = create((set, get) => ({
     };
 
 
+    soundManager.play('tower_build');
 
     return {
       towers: [...towers, newTower],
@@ -1708,6 +1729,9 @@ export const useGameStore = create((set, get) => ({
       }
     ];
 
+    soundManager.play('big_explosion');
+
+
     return {
       activeMines: mines.filter((m) => m.id !== mine.id),
       enemies: survivingEnemies,
@@ -1769,6 +1793,8 @@ export const useGameStore = create((set, get) => ({
       }
       return t;
     });
+
+    soundManager.play('tower_upgrade');
 
     return { towers: updatedTowers, gold: gold - upgradeCost };
   }),
@@ -1858,6 +1884,7 @@ export const useGameStore = create((set, get) => ({
       }
       return t;
     });
+    soundManager.play('tower_upgrade');
 
     return {
       towers: updatedTowers,
@@ -1983,6 +2010,9 @@ export const useGameStore = create((set, get) => ({
       t.isAirfield ? { ...t, ammoReady: 0, chargeTimer: 1500, isAirborne: true } : t
     );
 
+    soundManager.play('airplane');
+
+
     return {
       towers: updatedTowers,
       napalmStrikes: [...(state.napalmStrikes || []), newStrike],
@@ -2026,16 +2056,34 @@ export const useGameStore = create((set, get) => ({
     if (item.boostType === 'gold') {
       newGold += item.value;
       state.damageTexts.push({
-        id: Math.random(), x: item.x, y: item.y, text: `+${item.value} БИО-ЭНЕРГИИ`, color: '#E040FB', alpha: 1, timer: 45
+        id: Math.random(),
+        x: item.x,
+        y: item.y,
+        text: translate(state.lang, 'canvas.dropBioEnergy', { val: item.value }),
+        color: '#E040FB',
+        alpha: 1,
+        timer: 45
       });
-    }
-    else {
+    } else {
       newInventory[item.boostType] += 1;
-      const label = item.boostType === 'damage' ? 'УРОН' : item.boostType === 'fireRate' ? 'СКОРОСТЬ' : 'ДАЛЬНОСТЬ';
+      const key =
+        item.boostType === 'damage'
+          ? 'canvas.dropBoostDamage'
+          : item.boostType === 'fireRate'
+            ? 'canvas.dropBoostFireRate'
+            : 'canvas.dropBoostRange';
       state.damageTexts.push({
-        id: Math.random(), x: item.x, y: item.y, text: `+1 ${label} ⚡`, color: '#00E5FF', alpha: 1, timer: 40
+        id: Math.random(),
+        x: item.x,
+        y: item.y,
+        text: translate(state.lang, key),
+        color: '#00E5FF',
+        alpha: 1,
+        timer: 40
       });
     }
+
+    soundManager.play('pickup');
 
     return {
       gold: newGold,
@@ -2228,6 +2276,8 @@ export const useGameStore = create((set, get) => ({
       const currentPath = state.roadPaths[holePathIndex || 0];
       const holePoint = currentPath[holeIndex];
 
+      soundManager.play('black_hole');
+
       if (holePoint) {
         initialExplosions.push({
           id: 'road_hole_effect',   // Фиксированный ID, чтобы дыра была в одном экземпляре
@@ -2281,6 +2331,7 @@ export const useGameStore = create((set, get) => ({
 
 
   restartGame: () => set((state) => {
+    soundManager.stopAllSfx();
     const startLevel = LEVELS_CONFIG[state.currentLevel] ? state.currentLevel : 1;
     loadLevelDecor(startLevel);
     const calculatedGold = startLevel >= 6 ? 900 : Math.min(600, startLevel * 150);
@@ -2439,6 +2490,7 @@ export const useGameStore = create((set, get) => ({
       if (holeIndex !== null) {
         const currentPath = state.roadPaths[holePathIndex || 0];
         const holePoint = currentPath[holeIndex];
+        soundManager.play('black_hole');
         if (holePoint) {
           autoExplosions.push({
             id: 'road_hole_effect',
@@ -2682,6 +2734,7 @@ export const useGameStore = create((set, get) => ({
       rocket.currentY = rocket.startY + (rocket.targetY - rocket.startY) * ratio;
 
       if (rocket.progress >= rocket.totalFrames) {
+        soundManager.play('big_explosion');
         postRocketEnemies = postRocketEnemies.map(enemy => {
           const dist = Math.sqrt((enemy.x - rocket.targetX) ** 2 + (enemy.y - rocket.targetY) ** 2);
 
@@ -2777,6 +2830,7 @@ export const useGameStore = create((set, get) => ({
           const distToTarget = Math.hypot(s.targetX - s.x, s.targetY - s.y);
           if (!s.dropped && distToTarget <= 18) {
             s.dropped = true;
+            soundManager.play('napalm');
 
             // Создаём горящие квадраты дороги (60x60 px) с хаотичными мини-очагами
             s.squares.forEach((sq, sqIdx) => {
@@ -2821,6 +2875,7 @@ export const useGameStore = create((set, get) => ({
 
           // Уходим на посадку ТОЛЬКО после того, как бомбы уже сброшены и самолёт улетел за край экрана!
           if (s.dropped && (s.x < -120 || s.x > 1040 || s.y < -120 || s.y > 720)) {
+
             s.phase = 'return';
             s.timer = 0;
             s.x = 980;
@@ -2978,6 +3033,7 @@ export const useGameStore = create((set, get) => ({
 
       if (closestThreat) {
         window.ysdk?.features?.GameplayAPI?.stop();
+        crazyGames.gameplayStop();
         return {
           enemies: finalAliveEnemies,
           cakeHp: movementData.cakeHp,
@@ -3060,6 +3116,8 @@ export const useGameStore = create((set, get) => ({
         if (LEVELS_CONFIG[unlockedLevel]) {
           saveProgress(unlockedLevel, nextScore);
         }
+        crazyGames.happytime();     // <-- ДОБАВИТЬ
+        crazyGames.gameplayStop();
 
 
         return {
@@ -3087,10 +3145,12 @@ export const useGameStore = create((set, get) => ({
       } else {
         waveActive = false;
         activeHoleIndex = null;
+        soundManager.stopSfx('black_hole');
         nextHedgehogsPlacedThisWave = 0;
-        nextMinesBoughtThisWave = (state.activeMines || []).length; // <-- СБРОС НА НОВУЮ ВОЛНУ (0, если взорваны; 1, если 1 осталась)
+        nextMinesBoughtThisWave = (state.activeMines || []).length;
         nextExplosions = nextExplosions.filter(e => e.id !== 'road_hole_effect');
         waveTimer = getWavePrepTimer(state.levelWaveNumber);
+
 
         // Фиксируем чекпоинт ДО того, как игрок начнёт тратить био-энергию на подготовку к следующей волне
         const upcomingLevelWave = state.levelWaveNumber + 1;
@@ -3161,6 +3221,7 @@ export const useGameStore = create((set, get) => ({
 
   restoreWaveCheckpoint: () => set((state) => {
 
+    soundManager.stopAllSfx();
     const cp = state.waveCheckpoint;
 
     if (!cp || cp.currentLevel !== state.currentLevel) return {};
@@ -3177,6 +3238,7 @@ export const useGameStore = create((set, get) => ({
 
 
     window.ysdk?.features?.GameplayAPI?.start();
+    crazyGames.gameplayStart();
 
     return {
       currentLevel: cp.currentLevel,
@@ -3285,6 +3347,9 @@ export const useGameStore = create((set, get) => ({
       return t;
     });
 
+    soundManager.play('rocket_launch');
+
+
     return {
       towers: updatedTowers,
       flyingRockets: [...flyingRockets, newRocket],
@@ -3294,6 +3359,7 @@ export const useGameStore = create((set, get) => ({
 
   declineEmergencyStrike: () => {
     window.ysdk?.features?.GameplayAPI?.start();
+    crazyGames.gameplayStart();
     set({
       isEmergencyAdOpen: false,
       emergencyStrikeUsed: false,
@@ -3343,6 +3409,9 @@ export const useGameStore = create((set, get) => ({
     };
 
     window.ysdk?.features?.GameplayAPI?.start();
+    crazyGames.gameplayStart();
+
+    soundManager.play('rocket_launch');
 
     return {
       isEmergencyAdOpen: false,

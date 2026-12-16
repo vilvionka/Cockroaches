@@ -1,9 +1,11 @@
 import React from 'react';
-import { CHARACTERS } from '../store/storyData';
+import { useGameStore } from '../store/gameStore';
+import { getCharacterInfo } from '../store/storyData';
 import styles from '../App.module.css';
 
 export const RadioCommBox = ({ speakerKey = 'commander', badge, text, alertMode = false }) => {
-  const char = CHARACTERS[speakerKey] || CHARACTERS.commander;
+  const lang = useGameStore((state) => state.lang);
+  const char = getCharacterInfo(lang, speakerKey);
 
   return (
     <div className={styles.radio_box} data-alert={alertMode}>

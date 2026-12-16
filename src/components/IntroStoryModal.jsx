@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '../store/gameStore';
-import { INTRO_SLIDES } from '../store/storyData';
+import { getIntroSlides } from '../store/storyData';
+import { translate } from '../i18n';
 import { RadioCommBox } from './RadioCommBox';
 import styles from '../App.module.css';
 
 export const IntroStoryModal = ({ gameStarted }) => {
+  const lang = useGameStore((state) => state.lang);
   const currentLevel = useGameStore((state) => state.currentLevel);
   const waveNumber = useGameStore((state) => state.waveNumber);
   const enemiesCount = useGameStore((state) => state.enemies.length);
@@ -14,7 +16,6 @@ export const IntroStoryModal = ({ gameStarted }) => {
   const [slideIdx, setSlideIdx] = useState(0);
   const dismissedForRunRef = useRef(false);
 
-  // Сбрасываем флаг при перезапуске игры (когда уровень снова 1, волн 0 и поле пустое)
   useEffect(() => {
     if (currentLevel === 1 && waveNumber === 0 && enemiesCount === 0 && towersCount === 0) {
       if (!isVisible && !dismissedForRunRef.current && gameStarted) {
@@ -23,15 +24,15 @@ export const IntroStoryModal = ({ gameStarted }) => {
         useGameStore.setState({ isStoryPaused: true });
       }
     } else {
-      // Как только началась волна или постройка — готовимся к возможному будущему рестарту
       dismissedForRunRef.current = false;
     }
   }, [gameStarted, currentLevel, waveNumber, enemiesCount, towersCount, isVisible]);
 
   if (!isVisible) return null;
 
-  const slide = INTRO_SLIDES[slideIdx];
-  const isLast = slideIdx === INTRO_SLIDES.length - 1;
+  const slides = getIntroSlides(lang);
+  const slide = slides[slideIdx] || slides[0];
+  const isLast = slideIdx === slides.length - 1;
 
   const handleFinish = () => {
     dismissedForRunRef.current = true;
@@ -64,7 +65,7 @@ export const IntroStoryModal = ({ gameStarted }) => {
 
         <div className={styles.story_controls_row}>
           <div className={styles.tutorial_dots} style={{ marginBottom: 0 }}>
-            {INTRO_SLIDES.map((_, i) => (
+            {slides.map((_, i) => (
               <span
                 key={i}
                 className={styles.tutorial_dot}
@@ -80,7 +81,7 @@ export const IntroStoryModal = ({ gameStarted }) => {
               className={styles.confirm_no_btn}
               style={{ padding: '9px 14px' }}
             >
-              ПРОПУСТИТЬ
+              {translate(lang, 'modals.skip')}
             </button>
             <button
               type="button"
@@ -88,7 +89,7 @@ export const IntroStoryModal = ({ gameStarted }) => {
               className={styles.supply_claim_btn}
               style={{ padding: '9px 20px' }}
             >
-              {isLast ? 'К ОБОРОНЕ ➔' : 'ДАЛЕЕ ➔'}
+              {isLast ? translate(lang, 'modals.toDefense') : translate(lang, 'modals.nextArrow')}
             </button>
           </div>
         </div>

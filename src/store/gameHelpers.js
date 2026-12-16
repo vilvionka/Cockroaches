@@ -1,5 +1,7 @@
 // --- 1. ТАЙМЕР ВОЛНЫ И СПАВН (ИСПРАВЛЕННЫЙ) ---
 import { useGameStore, LEVELS_CONFIG } from './gameStore';
+import { soundManager } from '../utils/soundManager';
+
 
 export const handleSpawning = (state) => {
   let { spawnQueue, spawnTimer, waveTimer, waveActive, enemies } = state;
@@ -49,6 +51,7 @@ export const updateEnemiesMovement = (enemies, roadPaths, currentCakeHp) => {
     if (isLastPoint || (targetIndex === currentPath.length - 1 && enemy.x >= target.x - 70)) {
       cakeHp -= enemy.damage;
       if (cakeHp <= 0) { cakeHp = 0; gameOver = true; }
+      soundManager.play('base_hit');
 
       const currentState = useGameStore.getState();
       currentState.shieldFlashTimer = 30;
@@ -292,6 +295,17 @@ export const updateTowersAndShooting = (towers, enemies, bullets, currentParticl
         currentCooldown = Math.round(tower.fireRate / boostFireRateMul);
         currentRecoil = tower.type === 'bomb' ? 5 : tower.type === 'frost' ? 2.5 : 3;
 
+        if (tower.type === 'frost') {
+          soundManager.play('shoot_frost');
+        } else if (tower.bulletType === 'mlrs') {
+          soundManager.play('shoot_rszo');
+        } else if (tower.type === 'bomb') {
+          soundManager.play('shoot_bomb');
+        } else {
+          soundManager.play('shoot_gun');
+        }
+
+
         // А. ЭФФЕКТ ВСПЫШКИ ИЗ ДУЛА (Тепер пишем в локальный массив функции)
         newParticles.push({
           id: Math.random(),
@@ -505,6 +519,7 @@ export const updateBulletsAndCollisions = (
 
         // Если умер босс-матка -> спавним 2 обычных жука
         if (enemy.type === 'boss' && enemy.bossSpeciesSource) {
+          soundManager.play('big_explosion');
           const childType = enemy.bossSpeciesSource;
           const baseChildTemplate = state.enemyTypes[childType];
 
@@ -623,6 +638,7 @@ export const updateBulletsAndCollisions = (
       const dist = Math.sqrt(dx * dx + dy * dy);
 
       if (dist < 12) {
+        soundManager.play('explosion_rczo');
         // Прямой + сплэш урон всем жукам в радиусе взрыва снаряда
         enemies.forEach((enemy) => {
           const eDist = Math.sqrt((enemy.x - bullet.targetX) ** 2 + (enemy.y - bullet.targetY) ** 2);
@@ -737,6 +753,8 @@ export const updateBulletsAndCollisions = (
 
       if (bullet.bulletType === 'splash') {
         // --- СОЧНЫЙ РАДИАЛЬНЫЙ ВЗРЫВ КРОВИ ОТ БОМБАРДЫ (16 капель, при крите — 32) ---
+        soundManager.play('explosion');
+
         const splashDrops = 16 * critMul;
         for (let i = 0; i < splashDrops; i++) {
           const bloodAngle = (i * (Math.PI * 2) / splashDrops) + (Math.random() * 0.3 - 0.15);

@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore, getShiftedLevelData, getMaxTowerLimit } from '../store/gameStore';
 import { calculateNetworkGraph } from '../store/gameHelpers';
-import { ENEMY_INTEL_TOASTS, TUTORIAL_BATTLE_TIPS, PORTAL_ALERT_TOAST } from '../store/storyData';
+import { getEnemyIntelToast, getTutorialBattleTip, getPortalAlertToast } from '../store/storyData';
+import { translate } from '../i18n';
 import { RadioCommBox } from './RadioCommBox';
 import styles from '../App.module.css';
 
 export const BattleRadioToast = () => {
+  const lang = useGameStore((state) => state.lang);
   const enemies = useGameStore((state) => state.enemies);
   const spawnQueue = useGameStore((state) => state.spawnQueue);
   const waveActive = useGameStore((state) => state.waveActive);
@@ -72,7 +74,6 @@ export const BattleRadioToast = () => {
     }, duration);
   };
 
-  // Сброс всех одноразовых подсказок при рестарте 1-го уровня или смене уровня
   useEffect(() => {
     if (waveNumber === 0) {
       seenEnemiesRunRef.current.clear();
@@ -87,12 +88,9 @@ export const BattleRadioToast = () => {
       clearTimers();
       setIsFlyingToHud(false);
       setToastData(null);
-
-
     }
   }, [currentLevel, waveNumber]);
 
-  // Подсказка при первом выборе турели в магазине на 1-м уровне (1-й раунд / 1-я волна)
   useEffect(() => {
     if (
       currentLevel !== 1 ||
@@ -105,7 +103,7 @@ export const BattleRadioToast = () => {
 
     if (selectedTowerType && selectedTowerType !== 'silo') {
       towerPickTipShownRef.current = true;
-      const tip = TUTORIAL_BATTLE_TIPS.firstTowerPick;
+      const tip = getTutorialBattleTip(lang, 'firstTowerPick');
       showToast(
         {
           speaker: 'ai',
@@ -117,9 +115,8 @@ export const BattleRadioToast = () => {
         false
       );
     }
-  }, [currentLevel, waveNumber, selectedTowerType, towers.length]);
+  }, [lang, currentLevel, waveNumber, selectedTowerType, towers.length]);
 
-  // Тревога при открытии пространственного портала (чёрной дыры) на трассе
   useEffect(() => {
     if (!waveActive || activeHoleIndex === null || activeHoleIndex === undefined) return;
 
@@ -127,21 +124,19 @@ export const BattleRadioToast = () => {
     if (announcedHoleWaveRef.current === holeKey) return;
 
     announcedHoleWaveRef.current = holeKey;
+    const portalMsg = getPortalAlertToast(lang);
     showToast(
       {
         speaker: 'ai',
-        badge: PORTAL_ALERT_TOAST.badge,
-        text: PORTAL_ALERT_TOAST.text,
+        badge: portalMsg.badge,
+        text: portalMsg.text,
         alertMode: true
       },
       6500,
       false
     );
-  }, [waveActive, activeHoleIndex, currentLevel, waveNumber]);
+  }, [lang, waveActive, activeHoleIndex, currentLevel, waveNumber]);
 
-
-
-  // 1. Подсказка при первом подборе буста с дороги во время боя на 1-м уровне
   useEffect(() => {
     const totalBoosts =
       (boostsInventory?.damage || 0) +
@@ -151,17 +146,13 @@ export const BattleRadioToast = () => {
     const prevBoosts = prevTotalBoostsRef.current;
     prevTotalBoostsRef.current = totalBoosts;
 
-    if (
-      currentLevel !== 1 ||
-      !waveActive ||
-      boostTipShownRef.current
-    ) {
+    if (currentLevel !== 1 || !waveActive || boostTipShownRef.current) {
       return;
     }
 
     if (totalBoosts > prevBoosts) {
       boostTipShownRef.current = true;
-      const tip = TUTORIAL_BATTLE_TIPS.firstBoost;
+      const tip = getTutorialBattleTip(lang, 'firstBoost');
       showToast(
         {
           speaker: 'ai',
@@ -173,10 +164,7 @@ export const BattleRadioToast = () => {
         false
       );
     }
-  }, [currentLevel, waveActive, boostsInventory]);
-
-
-  // 2. Подсказка про прокачку башен в середине 5-й волны 1-го уровня
+  }, [lang, currentLevel, waveActive, boostsInventory]);
   useEffect(() => {
     if (
       currentLevel !== 1 ||
@@ -187,10 +175,9 @@ export const BattleRadioToast = () => {
       return;
     }
 
-    // На 5-й волне 1-го уровня всего 26 врагов; срабатываем в середине волны (осталось <= 14 в очереди)
     if (spawnQueue.length > 0 && spawnQueue.length <= 14) {
       upgradeTipShownRef.current = true;
-      const tip = TUTORIAL_BATTLE_TIPS.upgradeWave5;
+      const tip = getTutorialBattleTip(lang, 'upgradeWave5');
       showToast(
         {
           speaker: 'ai',
@@ -202,13 +189,11 @@ export const BattleRadioToast = () => {
         false
       );
     }
-  }, [currentLevel, waveActive, levelWaveNumber, spawnQueue.length]);
+  }, [lang, currentLevel, waveActive, levelWaveNumber, spawnQueue.length]);
 
-  // 3. Знакомство с новыми видами жуков с перелётом карточки в кнопку «ВРАГИ»
   useEffect(() => {
     if (enemies.length === 0) return;
 
-    // На 1-м уровне знакомим со всеми базовыми видами по мере их появления
     if (currentLevel === 1) {
       if (!seenEnemiesRunRef.current.has('wave1_duo')) {
         const hasScoutOrAnt = enemies.some((e) => e.type === 'normal' || e.type === 'ant');
@@ -217,7 +202,7 @@ export const BattleRadioToast = () => {
           seenEnemiesRunRef.current.add('normal');
           seenEnemiesRunRef.current.add('ant');
 
-          const intel = ENEMY_INTEL_TOASTS.wave1_duo;
+          const intel = getEnemyIntelToast(lang, 'wave1_duo');
           showToast(
             {
               speaker: 'ai',
@@ -236,7 +221,7 @@ export const BattleRadioToast = () => {
       for (const enemyType of level1Types) {
         if (!seenEnemiesRunRef.current.has(enemyType) && enemies.some((e) => e.type === enemyType)) {
           seenEnemiesRunRef.current.add(enemyType);
-          const intel = ENEMY_INTEL_TOASTS[enemyType];
+          const intel = getEnemyIntelToast(lang, enemyType);
           if (intel) {
             showToast(
               {
@@ -255,11 +240,10 @@ export const BattleRadioToast = () => {
       return;
     }
 
-    // На 6-м уровне знакомим ТОЛЬКО с Голиафом
     if (currentLevel === 6 && !seenEnemiesRunRef.current.has('goliaf')) {
       if (enemies.some((e) => e.type === 'goliaf')) {
         seenEnemiesRunRef.current.add('goliaf');
-        const intel = ENEMY_INTEL_TOASTS.goliaf;
+        const intel = getEnemyIntelToast(lang, 'goliaf');
         if (intel) {
           showToast(
             {
@@ -274,11 +258,8 @@ export const BattleRadioToast = () => {
         }
       }
     }
-  }, [currentLevel, enemies]);
+  }, [lang, currentLevel, enemies]);
 
-
-
-  // 4. Тревога при появлении Королевы Улья (босса)
   useEffect(() => {
     if (!hasBossOnField) return;
 
@@ -286,20 +267,19 @@ export const BattleRadioToast = () => {
     if (announcedWaveRef.current === waveKey) return;
 
     announcedWaveRef.current = waveKey;
+    const bossMsg = translate(lang, 'story.bossAlert');
     showToast(
       {
         speaker: 'ai',
-        badge: 'ТРЕВОГА // БИОСИГНАТУРА БОССА',
-        text: 'Внимание, командир! На трассе зафиксирована Королева Улья! Сконцентрируйте огонь всех турелей!',
+        badge: bossMsg.badge,
+        text: bossMsg.text,
         alertMode: true
       },
       5500,
       currentLevel === 1 || currentLevel === 6
-
     );
-  }, [hasBossOnField, currentLevel, waveNumber]);
+  }, [lang, hasBossOnField, currentLevel, waveNumber]);
 
-  // 5. Умный контроль свободных слотов энергосети
   useEffect(() => {
     const activeType = buildPreview?.type || selectedTowerType;
     if (!activeType) return;
@@ -308,7 +288,6 @@ export const BattleRadioToast = () => {
     if (!towerCfg || towerCfg.isTactical || towerCfg.isRocketSilo || towerCfg.isHedgehog || towerCfg.isAirfield) {
       return;
     }
-
 
     const basePoint = getShiftedLevelData(currentLevel).basePoint;
     const graph = calculateNetworkGraph(towers, basePoint, towerTypes);
@@ -331,8 +310,6 @@ export const BattleRadioToast = () => {
     const antennasCount = towers.filter((t) => t.isAntenna).length;
     const networkStateKey = `${currentLevel}_ant_${antennasCount}`;
 
-    // Ситуация А: Остался ровно 1 последний слот, игрок выбрал боевую башню в магазине (не антенну),
-    // и при этом у него ещё остались неиспользованные лимиты на другие башни
     if (
       totalFreeSlots === 1 &&
       !towerCfg.isAntenna &&
@@ -340,11 +317,12 @@ export const BattleRadioToast = () => {
       lastSlotWarnKeyRef.current !== networkStateKey
     ) {
       lastSlotWarnKeyRef.current = networkStateKey;
+      const warnMsg = translate(lang, 'story.lastSlotWarn');
       showToast(
         {
           speaker: 'ai',
-          badge: 'ПРЕДУПРЕЖДЕНИЕ // ПОСЛЕДНИЙ СЛОТ СЕТИ',
-          text: 'Командир, это последний свободный слот связи! Чтобы подключить больше турелей, установите Антенну из вкладки «СВЯЗЬ».',
+          badge: warnMsg.badge,
+          text: warnMsg.text,
           alertMode: false
         },
         8500,
@@ -353,21 +331,21 @@ export const BattleRadioToast = () => {
       return;
     }
 
-
     if (totalFreeSlots === 0 && fullNetWarnKeyRef.current !== networkStateKey) {
       fullNetWarnKeyRef.current = networkStateKey;
+      const fullMsg = translate(lang, 'story.fullNetWarn');
       showToast(
         {
           speaker: 'ai',
-          badge: 'СЕТЬ ПЕРЕГРУЖЕНА // НЕТ СВОБОДНЫХ СЛОТОВ',
-          text: 'Все слоты энергосети заняты (0 свободных)! Демонтируйте одну крайнюю турель и установите на её место Антенну из вкладки «СВЯЗЬ».',
+          badge: fullMsg.badge,
+          text: fullMsg.text,
           alertMode: true
         },
         6500,
         false
       );
     }
-  }, [selectedTowerType, buildPreview, towers, towerTypes, currentLevel, bonusTowerLimits]);
+  }, [lang, selectedTowerType, buildPreview, towers, towerTypes, currentLevel, bonusTowerLimits]);
 
   useEffect(() => {
     return () => clearTimers();
@@ -377,8 +355,7 @@ export const BattleRadioToast = () => {
 
   return (
     <div
-      className={`${styles.battle_toast_wrap} ${isFlyingToHud ? styles.battle_toast_fly : ''
-        }`}
+      className={`${styles.battle_toast_wrap} ${isFlyingToHud ? styles.battle_toast_fly : ''}`}
     >
       <RadioCommBox
         speakerKey={toastData.speaker}

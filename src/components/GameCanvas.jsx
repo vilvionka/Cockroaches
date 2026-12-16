@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useGameStore, getShiftedLevelData } from '../store/gameStore';
+import { translate } from '../i18n';
 import { preloadAllAssets, assets } from '../utils/assetLoader';
 import * as drawer from '../utils/drawer';
 import * as gameHelpers from '../store/gameHelpers';
@@ -94,7 +95,7 @@ export const GameCanvas = ({ isPaused }) => {
               id: Math.random(),
               x: clickX,
               y: clickY - 22,
-              text: 'ЦЕЛЬ ВНЕ ДОРОГИ',
+              text: translate(state.lang, 'canvas.errOffRoad'),
               color: '#FF5252',
               isAlert: true,
               alpha: 1,
@@ -142,7 +143,7 @@ export const GameCanvas = ({ isPaused }) => {
               id: Math.random(),
               x: clickX,
               y: clickY - 22,
-              text: 'ЦЕЛЬ ВНЕ ДОРОГИ',
+              text: translate(state.lang, 'canvas.errOffRoad'),
               color: '#FF5252',
               isAlert: true,
               alpha: 1,

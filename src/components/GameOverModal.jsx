@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { RadioCommBox } from './RadioCommBox';
-import { COMMANDER_GAMEOVER_LINE } from '../store/storyData';
+import { getCommanderGameOverLine } from '../store/storyData';
 import { showRewardedAd } from '../utils/yandexAds';
+import { translate } from '../i18n';
 import styles from '../App.module.css';
 
 const ENEMY_KEYS_ORDER = [
@@ -12,12 +13,13 @@ const ENEMY_KEYS_ORDER = [
   { key: 'fly', fallbackSprite: './fly.png' },
   { key: 'rhino', fallbackSprite: './rhino.png' },
   { key: 'goliaf', fallbackSprite: './goliaf.png' },
-  { key: 'boss', fallbackSprite: './queen_cockroach.png' },
+  { key: 'boss', fallbackSprite: './queen_cockroach.png' }
 ];
 
-const REQUIRED_REVIVE_ADS = 3;
+const REQUIRED_REVIVE_ADS = 1;
 
 export const GameOverModal = () => {
+  const lang = useGameStore((state) => state.lang);
   const gameOver = useGameStore((state) => state.gameOver);
   const currentLevel = useGameStore((state) => state.currentLevel);
   const waveCheckpoint = useGameStore((state) => state.waveCheckpoint);
@@ -42,9 +44,10 @@ export const GameOverModal = () => {
     .filter((item) => (killedStats?.[item.key] || 0) > 0)
     .map((item) => {
       const config = enemyTypes?.[item.key] || {};
+      const localizedName = translate(lang, `enemies.${item.key}.name`);
       return {
         key: item.key,
-        label: config.name || item.key,
+        label: localizedName || config.name || item.key,
         sprite: config.spritePath || item.fallbackSprite,
         count: killedStats[item.key]
       };
@@ -54,19 +57,20 @@ export const GameOverModal = () => {
     if (isLoadingAd || !canReviveAtWave) return;
     setIsLoadingAd(true);
 
-    showRewardedAd({
-      onRewarded: () => {
+    showRewardedAd(
+      () => {
         const nextCount = useGameStore.getState().reviveAdsWatched + 1;
         if (nextCount >= REQUIRED_REVIVE_ADS) {
           restoreWaveCheckpoint();
         } else {
           incrementReviveAd();
         }
+        setIsLoadingAd(false);
       },
-      onClose: () => {
+      () => {
         setIsLoadingAd(false);
       }
-    });
+    );
   };
 
   return (
@@ -78,21 +82,21 @@ export const GameOverModal = () => {
       <div className={styles.gameover_poster_vignette} />
 
       <div className={styles.gameover_card} style={{ width: '430px', position: 'relative', zIndex: 2 }}>
-        <div className={styles.gameover_subtitle}>СИСТЕМА ОБОРОНЫ ПРОРВАНА</div>
+        <div className={styles.gameover_subtitle}>{translate(lang, 'modals.gameOverSub')}</div>
         <h1 className={styles.gameover_title}>GAME OVER</h1>
 
         <div style={{ width: '100%', marginBottom: '12px' }}>
           <RadioCommBox
             speakerKey="commander"
-            badge="ЭКСТРЕННАЯ СВЯЗЬ // БАЗА ПОТЕРЯНА"
-            text={COMMANDER_GAMEOVER_LINE}
+            badge={translate(lang, 'modals.gameOverBadge')}
+            text={getCommanderGameOverLine(lang)}
             alertMode={true}
           />
         </div>
 
         {killedEnemiesList.length > 0 && (
           <>
-            <div className={styles.gameover_stats_header}>ОТЧЕТ ПО УНИЧТОЖЕННЫМ ЦЕЛЯМ</div>
+            <div className={styles.gameover_stats_header}>{translate(lang, 'modals.killedStatsHeader')}</div>
 
             <div className={styles.gameover_list}>
               {killedEnemiesList.map((item) => (
@@ -121,8 +125,12 @@ export const GameOverModal = () => {
               className={styles.gameover_revive_btn}
             >
               {isLoadingAd
-                ? 'ЗАГРУЗКА ТРАНСЛЯЦИИ...'
-                : `▶ ВОССТАНОВИТЬ ВОЛНУ ${waveCheckpoint.levelWaveNumber} (${reviveAdsWatched}/${REQUIRED_REVIVE_ADS} РЕКЛАМЫ)`}
+                ? translate(lang, 'modals.loadingStream')
+                : translate(lang, 'modals.reviveWaveBtn', {
+                  wave: waveCheckpoint.levelWaveNumber,
+                  watched: reviveAdsWatched,
+                  req: REQUIRED_REVIVE_ADS
+                })}
             </button>
           )}
 
@@ -132,7 +140,7 @@ export const GameOverModal = () => {
             onClick={restartGame}
             className={styles.gameover_restart_btn}
           >
-            ПЕРЕЗАПУСТИТЬ ОБОРОНУ (С 1 ВОЛНЫ)
+            {translate(lang, 'modals.restartDefenseBtn')}
           </button>
         </div>
       </div>

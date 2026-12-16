@@ -1,12 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { useGameStore, LEVELS_CONFIG } from '../store/gameStore';
+import { translate } from '../i18n';
 import styles from '../App.module.css';
+import { soundManager } from '../utils/soundManager';
+
 
 export const TopHud = () => {
   const [isIntelOpen, setIsIntelOpen] = useState(false);
   const [expandedType, setExpandedType] = useState(null);
   const [confirmRestart, setConfirmRestart] = useState(false);
 
+  const [isMuted, setIsMuted] = useState(() => soundManager.isMuted);
+
+  const handleToggleMute = () => {
+    const nextMuted = soundManager.toggleMute();
+    setIsMuted(nextMuted);
+    if (!nextMuted) {
+      soundManager.play('ui_click');
+    }
+  };
+
+
+  const lang = useGameStore((state) => state.lang);
   const currentLevel = useGameStore((state) => state.currentLevel);
   const levelWaveNumber = useGameStore((state) => state.levelWaveNumber);
   const cakeHp = useGameStore((state) => state.cakeHp);
@@ -32,7 +47,6 @@ export const TopHud = () => {
   const maxWaves = LEVELS_CONFIG[currentLevel]?.maxWaves || 6;
   const displayWave = waveActive ? levelWaveNumber : Math.min(maxWaves, levelWaveNumber + 1);
 
-  // Собираем уникальные виды жуков текущей волны
   const allWaveEnemies = [...enemies, ...spawnQueue];
   const uniqueWaveEnemies = [];
   const seenKeys = new Set();
@@ -42,11 +56,17 @@ export const TopHud = () => {
     if (!seenKeys.has(uniqueKey)) {
       seenKeys.add(uniqueKey);
       const baseConfig = enemyTypes[enemy.type] || {};
+      const isFirstQueen = enemy.type === 'boss' && enemy.bossSpeciesSource === 'normal';
+      const localizedName = translate(lang, `enemies.${enemy.type}.name`);
+      const localizedDesc = isFirstQueen
+        ? translate(lang, 'enemies.boss.firstQueenDescription')
+        : translate(lang, `enemies.${enemy.type}.description`);
+
       uniqueWaveEnemies.push({
         key: uniqueKey,
-        name: enemy.name || baseConfig.name || enemy.type,
+        name: localizedName || enemy.name || baseConfig.name || enemy.type,
         spritePath: enemy.spritePath || baseConfig.spritePath,
-        description: enemy.description || baseConfig.description,
+        description: localizedDesc || enemy.description || baseConfig.description,
         hp: enemy.maxHp,
         missChance: enemy.missChance ?? baseConfig.missChance ?? 0
       });
@@ -75,20 +95,17 @@ export const TopHud = () => {
     return () => window.removeEventListener('radar-intel-received', handleIntelPing);
   }, []);
 
-
   return (
     <>
       <div className={styles.hud_container}>
         <div className={styles.top_hud}>
-          {/* Прогресс волн уровня вместо очков */}
           <div className={styles.hud_score}>
-            <span className={styles.hud_label}>ВОЛНА:</span>
+            <span className={styles.hud_label}>{translate(lang, 'hud.wave')}</span>
             <span className={styles.hud_value_cyan}>
               {displayWave}/{maxWaves}
             </span>
           </div>
 
-          {/* Статус волны */}
           <div className={styles.hud_timer}>
             {waveActive ? (
               <button
@@ -96,10 +113,9 @@ export const TopHud = () => {
                 onClick={() => setIsIntelOpen((prev) => !prev)}
                 className={`${styles.hud_wave_btn} ${radarPing ? styles.hud_wave_btn_ping : ''}`}
                 data-open={isIntelOpen}
-                title="Показать врагов текущей волны"
+                title={translate(lang, 'hud.enemiesTooltip')}
               >
-
-                <span className={styles.hud_wave_btn_label}>ВРАГИ</span>
+                <span className={styles.hud_wave_btn_label}>{translate(lang, 'hud.enemies')}</span>
                 <span className={styles.hud_radar_pill}>
                   {uniqueWaveEnemies.length}
                   <span className={styles.hud_radar_caret}>{isIntelOpen ? '▲' : '▼'}</span>
@@ -107,15 +123,16 @@ export const TopHud = () => {
               </button>
             ) : (
               <>
-                <span className={styles.hud_label}>ДО ВОЛНЫ:</span>
-                <span className={styles.hud_value_gold}>{Math.ceil(waveTimer / 60)} сек</span>
+                <span className={styles.hud_label}>{translate(lang, 'hud.beforeWave')}</span>
+                <span className={styles.hud_value_gold}>
+                  {Math.ceil(waveTimer / 60)} {translate(lang, 'hud.sec')}
+                </span>
               </>
             )}
           </div>
 
-          {/* Блок здоровья базы */}
           <div className={styles.hud_hp_block}>
-            <span className={styles.hud_label}>БАЗА:</span>
+            <span className={styles.hud_label}>{translate(lang, 'hud.base')}</span>
             <div className={styles.hp_bar_bg}>
               <div
                 className={styles.hp_bar_fill}
@@ -125,14 +142,22 @@ export const TopHud = () => {
             <span className={styles.hp_text}>{cakeHp}</span>
           </div>
 
-          {/* Кнопки управления справа (Пауза и Рестарт) */}
           <div className={styles.hud_controls}>
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              className={styles.hud_icon_btn}
+              data-active={!isMuted}
+              title={isMuted ? 'Sound ON' : 'Mute'}
+            >
+              {isMuted ? '🔇' : '🔊'}
+            </button>
             <button
               type="button"
               onClick={togglePause}
               className={styles.hud_icon_btn}
               data-active={isUserPaused}
-              title={isUserPaused ? 'Продолжить игру' : 'Пауза'}
+              title={isUserPaused ? translate(lang, 'hud.resume') : translate(lang, 'hud.pause')}
             >
               {isUserPaused ? '▶' : '⏸'}
             </button>
@@ -141,18 +166,17 @@ export const TopHud = () => {
               type="button"
               onClick={() => setConfirmRestart(true)}
               className={`${styles.hud_icon_btn} ${styles.hud_restart_icon}`}
-              title="Начать заново"
+              title={translate(lang, 'hud.restart')}
             >
               ↻
             </button>
           </div>
         </div>
 
-        {/* Выпадающий список врагов волны */}
         {waveActive && isIntelOpen && (
           <div className={styles.hud_intel_dropdown}>
             <div className={styles.intel_header}>
-              <span>СОСТАВ ТЕКУЩЕЙ ВОЛНЫ</span>
+              <span>{translate(lang, 'hud.intelHeader')}</span>
               <button
                 type="button"
                 onClick={() => setIsIntelOpen(false)}
@@ -186,8 +210,8 @@ export const TopHud = () => {
                     {isExpanded && (
                       <div className={styles.intel_accordion_body}>
                         <div className={styles.intel_mini_stats}>
-                          <span>HP: <b>{item.hp}</b></span>
-                          <span>УКЛОНЕНИЕ: <b>{Math.round(item.missChance * 100)}%</b></span>
+                          <span>{translate(lang, 'hud.hp')} <b>{item.hp}</b></span>
+                          <span>{translate(lang, 'hud.evasion')} <b>{Math.round(item.missChance * 100)}%</b></span>
                         </div>
                         <p className={styles.intel_desc}>{item.description}</p>
                       </div>
@@ -200,20 +224,17 @@ export const TopHud = () => {
         )}
       </div>
 
-
-
-      {/* Компактное окно подтверждения рестарта */}
       {confirmRestart && (
         <div className={styles.pause_overlay}>
           <div className={styles.pause_card}>
-            <div className={styles.lvl_complete_badge}>СБРОС СЕКТОРА</div>
-            <h2 className={styles.pause_title}>НАЧАТЬ ЗАНОВО?</h2>
+            <div className={styles.lvl_complete_badge}>{translate(lang, 'hud.resetSectorBadge')}</div>
+            <h2 className={styles.pause_title}>{translate(lang, 'hud.resetSectorTitle')}</h2>
             <div className={styles.confirm_btn_row}>
               <button onClick={handleRestartClick} className={styles.confirm_yes_btn}>
-                ДА, СБРОС
+                {translate(lang, 'hud.resetYes')}
               </button>
               <button onClick={() => setConfirmRestart(false)} className={styles.confirm_no_btn}>
-                ОТМЕНА
+                {translate(lang, 'hud.resetNo')}
               </button>
             </div>
           </div>

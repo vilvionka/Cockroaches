@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useGameStore, LEVELS_CONFIG } from '../store/gameStore';
 import { showFullscreenAd } from '../utils/yandexAds';
-import { COMMANDER_VICTORY_LINES, OUTRO_SLIDES } from '../store/storyData';
+import { getCommanderVictoryLine, getOutroSlides } from '../store/storyData';
+import { translate } from '../i18n';
 import { RadioCommBox } from './RadioCommBox';
 import styles from '../App.module.css';
 
 export const LevelCompleteModal = () => {
+  const lang = useGameStore((state) => state.lang);
   const levelTransition = useGameStore((state) => state.levelTransition);
   const currentLevel = useGameStore((state) => state.currentLevel);
   const nextIncomingLevel = useGameStore((state) => state.nextIncomingLevel);
@@ -28,10 +30,10 @@ export const LevelCompleteModal = () => {
     });
   };
 
-  // ФИНАЛ ИГРЫ (ПОСЛЕ 5-ГО УРОВНЯ)
   if (isGameCompleted) {
-    const slide = OUTRO_SLIDES[outroStep] || OUTRO_SLIDES[0];
-    const isLastSlide = outroStep >= OUTRO_SLIDES.length - 1;
+    const outroSlides = getOutroSlides(lang);
+    const slide = outroSlides[outroStep] || outroSlides[0];
+    const isLastSlide = outroStep >= outroSlides.length - 1;
 
     return (
       <div className={styles.story_poster_overlay} style={{ zIndex: 75 }}>
@@ -50,7 +52,7 @@ export const LevelCompleteModal = () => {
 
           <div className={styles.story_controls_row}>
             <div className={styles.tutorial_dots} style={{ marginBottom: 0 }}>
-              {OUTRO_SLIDES.map((_, i) => (
+              {outroSlides.map((_, i) => (
                 <span
                   key={i}
                   className={styles.tutorial_dot}
@@ -65,7 +67,7 @@ export const LevelCompleteModal = () => {
               className={styles.supply_claim_btn}
               style={{ padding: '10px 22px' }}
             >
-              {isLastSlide ? 'НАЧАТЬ НОВУЮ ИГРУ' : 'ДАЛЕЕ ➔'}
+              {isLastSlide ? translate(lang, 'modals.startNewGame') : translate(lang, 'modals.nextArrow')}
             </button>
           </div>
         </div>
@@ -73,20 +75,19 @@ export const LevelCompleteModal = () => {
     );
   }
 
-  // ОБЫЧНОЕ ЗАВЕРШЕНИЕ 1–4 УРОВНЕЙ
   return (
     <div className={styles.lvl_complete_overlay}>
       <div className={styles.lvl_complete_card} style={{ width: '480px' }}>
         <div className={styles.lvl_complete_badge}>
-          СЕКТОР {currentLevel} ЗАЧИЩЕН
+          {translate(lang, 'modals.sectorClearedBadge', { level: currentLevel })}
         </div>
 
-        <h2 className={styles.lvl_complete_title}>УРОВЕНЬ УСПЕШНО ПРОЙДЕН</h2>
+        <h2 className={styles.lvl_complete_title}>{translate(lang, 'modals.levelPassedTitle')}</h2>
 
         <RadioCommBox
           speakerKey="commander"
-          badge="ОТЧЁТ ШТАБА"
-          text={COMMANDER_VICTORY_LINES[currentLevel] || 'Рубеж удержан, командир!'}
+          badge={translate(lang, 'modals.hqReportBadge')}
+          text={getCommanderVictoryLine(lang, currentLevel)}
         />
 
         <button
@@ -95,7 +96,7 @@ export const LevelCompleteModal = () => {
           className={styles.supply_claim_btn}
           style={{ width: '100%', marginTop: '14px' }}
         >
-          ДАЛЕЕ
+          {translate(lang, 'modals.next')}
         </button>
       </div>
     </div>

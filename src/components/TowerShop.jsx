@@ -1,8 +1,10 @@
 import React from 'react';
 import { useGameStore, getMaxTowerLimit, getRemainingHedgehogs, getRemainingMines } from '../store/gameStore';
+import { translate } from '../i18n';
 import styles from '../App.module.css';
 
 export const TowerShop = () => {
+  const lang = useGameStore((state) => state.lang);
   const gold = useGameStore((state) => state.gold);
   const gameOver = useGameStore((state) => state.gameOver);
   const currentLevel = useGameStore((state) => state.currentLevel);
@@ -17,26 +19,15 @@ export const TowerShop = () => {
 
   const towers = useGameStore((state) => state.towers);
   const hasSilo = towers.some((t) => t.isRocketSilo);
-
   const bonusTowerLimits = useGameStore((state) => state.bonusTowerLimits);
-
   const hedgehogs = useGameStore((state) => state.hedgehogs || []);
-
-
   const hasAirfield = towers.some((t) => t.isAirfield);
-
-
   const activeMines = useGameStore((state) => state.activeMines || []);
   const minesBoughtThisWave = useGameStore((state) => state.minesBoughtThisWave || 0);
   const hedgehogsPlacedThisWave = useGameStore((state) => state.hedgehogsPlacedThisWave || 0);
 
-
-
-
-
   return (
     <>
-      {/* ТАБЫ МАГАЗИНА */}
       <div className={styles.tabs_container}>
         {['weapons', 'network', 'rockets'].map((tab) => (
           <button
@@ -45,7 +36,11 @@ export const TowerShop = () => {
             data-active={activeTab === tab}
             onClick={() => setActiveTab(tab)}
           >
-            {tab === 'weapons' ? 'ОРУЖИЕ' : tab === 'network' ? 'СВЯЗЬ' : 'ДОПЫ'}
+            {tab === 'weapons'
+              ? translate(lang, 'sidebar.tabWeapons')
+              : tab === 'network'
+                ? translate(lang, 'sidebar.tabNetwork')
+                : translate(lang, 'sidebar.tabRockets')}
           </button>
         ))}
       </div>
@@ -53,10 +48,13 @@ export const TowerShop = () => {
       <div style={{ marginBottom: '10px' }}></div>
 
       <div className={styles.bar_gun}>
-        {activeTab === 'weapons' ? 'Доступное вооружение:' : activeTab === 'network' ? 'Модули связи:' : 'Супероружие:'}
+        {activeTab === 'weapons'
+          ? translate(lang, 'sidebar.catWeapons')
+          : activeTab === 'network'
+            ? translate(lang, 'sidebar.catNetwork')
+            : translate(lang, 'sidebar.catRockets')}
       </div>
 
-      {/* СЕТКА ТОВАРОВ */}
       <div className={styles.bar_grid}>
         {Object.values(towerTypes)
           .filter((tower) => {
@@ -66,9 +64,7 @@ export const TowerShop = () => {
             if (activeTab === 'rockets') return tower.isRocketSilo === true || tower.isTactical === true;
             return false;
           })
-
           .map((tower) => {
-
             const nextGlobalWave = waveActive ? waveNumber : waveNumber + 1;
             const isLocked = currentLevel === 1 && nextGlobalWave < tower.unlockWave;
             const isSelected = selectedTowerType === tower.type;
@@ -87,7 +83,7 @@ export const TowerShop = () => {
                   : Math.max(0, maxAllowed - towers.filter((t) => t.type === tower.type).length))
               : null;
             const isLimitReached = hasLimit && remainingCount <= 0;
-
+            const towerName = translate(lang, `towers.${tower.type}.name`) || tower.name;
 
             return (
               <button
@@ -101,7 +97,6 @@ export const TowerShop = () => {
                   (tower.isRocketSilo && hasSilo) ||
                   (tower.isAirfield && hasAirfield)
                 }
-
                 className={styles.bar_button}
                 data-selected={isSelected}
                 data-locked={isLocked}
@@ -117,7 +112,7 @@ export const TowerShop = () => {
                       <span
                         className={styles.limit_badge}
                         data-empty={isLimitReached}
-                        title={`Доступно построек: ${remainingCount} из ${maxAllowed}`}
+                        title={translate(lang, 'sidebar.limitTooltip', { rem: remainingCount, max: maxAllowed })}
                       >
                         {remainingCount}
                       </span>
@@ -137,11 +132,11 @@ export const TowerShop = () => {
                                   ? './mine.png'
                                   : `./tower_${tower.type}.png`
                       }
-                      alt={tower.name}
+                      alt={towerName}
                       className={styles.tower_img}
                     />
                     <div className={styles.tower_info_block}>
-                      <span className={styles.tower_name}>{tower.name}</span>
+                      <span className={styles.tower_name}>{towerName}</span>
                       <span className={styles.bar_price}>{tower.cost}</span>
                     </div>
                   </>
@@ -154,14 +149,14 @@ export const TowerShop = () => {
       {selectedTowerType && (
         <div className={styles.bar_info}>
           {selectedTowerType === 'silo'
-            ? 'ℹ️ Подтвердите установку (✓) на подсвеченной стройплощадке!'
+            ? translate(lang, 'sidebar.hintSilo')
             : selectedTowerType === 'airfield'
-              ? 'ℹ️ Подтвердите размещение штурмовика (✓) на взлётной площадке!'
+              ? translate(lang, 'sidebar.hintAirfield')
               : selectedTowerType === 'mine'
-                ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓). Подрыв выполняется вручную кнопкой возле базы!'
+                ? translate(lang, 'sidebar.hintMine')
                 : selectedTowerType === 'hedgehog'
-                  ? 'ℹ️ Кликните по полотну дороги и подтвердите установку (✓), чтобы замедлить врагов на 40%!'
-                  : 'ℹ️ Кликните рядом с дорогой, но не в плотную к соседней башне, чтобы установить пушку или антенну!'}
+                  ? translate(lang, 'sidebar.hintHedgehog')
+                  : translate(lang, 'sidebar.hintDefault')}
         </div>
       )}
     </>

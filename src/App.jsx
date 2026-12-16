@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { translate } from './i18n';
 import { GameCanvas } from './components/GameCanvas';
 import { useGameStore, LEVELS_CONFIG } from './store/gameStore';
 import { TopHud } from './components/TopHud';
@@ -12,6 +13,8 @@ import { SupplyDropModal } from './components/SupplyDropModal';
 import { EmergencyStrikeModal } from './components/EmergencyStrikeModal';
 import { IntroStoryModal } from './components/IntroStoryModal';
 import { BattleRadioToast } from './components/BattleRadioToast';
+import { soundManager } from './utils/soundManager';
+
 
 
 import { UnlockWeaponModal } from './components/UnlockWeaponModal';
@@ -22,6 +25,7 @@ const BASE_HEIGHT = 600;
 
 function App() {
   const waveActive = useGameStore((state) => state.waveActive);
+  const lang = useGameStore((state) => state.lang);
   const gameOver = useGameStore((state) => state.gameOver);
   const selectedTowerId = useGameStore((state) => state.selectedTowerId);
   const currentLevel = useGameStore((state) => state.currentLevel);
@@ -51,6 +55,39 @@ function App() {
     isSupplyDropOpen ||
     isEmergencyAdOpen ||
     Boolean(unlockedWeaponModal);
+
+  useEffect(() => {
+    window.__GAME_STORE_STATE__ = () => useGameStore.getState();
+    if (!gameStarted) return;
+
+    if (gameOver) {
+      soundManager.stopAllSfx();
+      soundManager.playGameOverMusic();
+      return;
+    }
+
+    soundManager.stopGameOverMusic();
+
+    const isIntermissionScreen =
+      levelTransition || isSupplyDropOpen || Boolean(unlockedWeaponModal);
+
+    if (isIntermissionScreen) {
+      soundManager.stopAllSfx();
+      soundManager.pauseBgMusic();
+    } else if (!isUserPaused && !isStoryPaused) {
+      soundManager.resumeBgMusic();
+    }
+  }, [
+    gameStarted,
+    gameOver,
+    levelTransition,
+    isSupplyDropOpen,
+    unlockedWeaponModal,
+    isUserPaused,
+    isStoryPaused
+  ]);
+
+
 
   // Расчёт масштаба и отслеживание поворота экрана
   useEffect(() => {
@@ -84,21 +121,32 @@ function App() {
     const handleVisibilityChange = () => {
       if (document.hidden) {
         useGameStore.getState().pauseBySystem();
+        soundManager.pauseMusicBySystem();
+      } else {
+        soundManager.resumeMusicBySystem();
       }
     };
 
     const handleWindowBlur = () => {
       useGameStore.getState().pauseBySystem();
+      soundManager.pauseMusicBySystem();
+    };
+
+    const handleWindowFocus = () => {
+      soundManager.resumeMusicBySystem();
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [gameStarted]);
+
 
   useEffect(() => {
     const preventZoom = (e) => e.preventDefault();
@@ -120,14 +168,15 @@ function App() {
         <div className={styles.rotate_overlay}>
           <div className={styles.rotate_card}>
             <div className={styles.rotate_icon}>📱↻</div>
-            <div className={styles.lvl_complete_badge}>ОПТИМАЛЬНЫЙ РЕЖИМ ОБЗОРА</div>
-            <h2 className={styles.rotate_title}>ПОВЕРНИТЕ УСТРОЙСТВО</h2>
+            <div className={styles.lvl_complete_badge}>{translate(lang, 'rotate.badge')}</div>
+            <h2 className={styles.rotate_title}>{translate(lang, 'rotate.title')}</h2>
             <p className={styles.rotate_desc}>
-              Для тактического управления обороной переверните смартфон в горизонтальное положение
+              {translate(lang, 'rotate.desc')}
             </p>
           </div>
         </div>
       )}
+
 
       {/* Масштабируемый игровой контейнер 1210x600 */}
       <div
@@ -162,7 +211,7 @@ function App() {
 
         {/* Правая панель магазина и апгрейдов (ширина 290px) */}
         <div className={styles.bar}>
-          <h3 className={styles.bar_header}>ЦЕНТР СНАБЖЕНИЯ</h3>
+          <h3 className={styles.bar_header}>{translate(lang, 'sidebar.header')}</h3>
 
           <GoldPanel />
 
@@ -171,37 +220,45 @@ function App() {
           {!selectedTowerId && (
             <div className={styles.bar_info_btn}>
               {gameOver ? (
-                <button onClick={restartGame} className={styles.bar_btn_restart}>Заново</button>
+                <button onClick={restartGame} className={styles.bar_btn_restart}>
+                  {translate(lang, 'sidebar.restartBtn')}
+                </button>
               ) : (
                 <div className={styles.level_status_block}>
                   <div className={styles.bar_info_level}>
-                    <h2 className={styles.level_title}>УРОВЕНЬ {currentLevel}</h2>
+                    <h2 className={styles.level_title}>
+                      {translate(lang, 'sidebar.levelTitle', { level: currentLevel })}
+                    </h2>
                     <div className={styles.wave_subtitle}>
                       {levelTransition
-                        ? 'Сектор зачищен'
+                        ? translate(lang, 'sidebar.sectorCleared')
                         : waveActive
-                          ? `Идет волна: ${levelWaveNumber}`
-                          : `Следующая волна: ${levelWaveNumber + 1}`}
+                          ? translate(lang, 'sidebar.waveActive', { wave: levelWaveNumber })
+                          : translate(lang, 'sidebar.nextWave', { wave: levelWaveNumber + 1 })}
                     </div>
                   </div>
 
                   <button
-                    onClick={startWave}
+                    onClick={() => {
+                      soundManager.play('ui_click');
+                      startWave();
+                    }}
                     disabled={waveActive || levelTransition}
                     className={`${styles.bar_btn_weln} ${waveActive || levelTransition ? styles.btn_wave_active : styles.btn_wave_ready
                       }`}
                   >
                     {levelTransition
-                      ? 'Ожидание...'
+                      ? translate(lang, 'sidebar.btnWait')
                       : waveActive
-                        ? 'Волна идет...'
-                        : 'В БОЙ!'}
+                        ? translate(lang, 'sidebar.btnWaveActive')
+                        : translate(lang, 'sidebar.btnToBattle')}
                   </button>
                 </div>
               )}
             </div>
           )}
         </div>
+
       </div>
     </div>
   );

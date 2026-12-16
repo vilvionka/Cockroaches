@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useGameStore } from '../store/gameStore';
 import { showRewardedAd } from '../utils/yandexAds';
+import { translate } from '../i18n';
 import styles from '../App.module.css';
 
 export const EmergencyStrikeModal = () => {
+  const lang = useGameStore((state) => state.lang);
   const isOpen = useGameStore((state) => state.isEmergencyAdOpen);
   const triggerEmergencyRocket = useGameStore((state) => state.triggerEmergencyRocket);
   const declineEmergencyStrike = useGameStore((state) => state.declineEmergencyStrike);
@@ -16,32 +18,33 @@ export const EmergencyStrikeModal = () => {
     if (isLoadingAd) return;
     setIsLoadingAd(true);
 
-    showRewardedAd({
-      onRewarded: () => {
+    showRewardedAd(
+      () => {
         triggerEmergencyRocket();
-      },
-      onClose: () => {
         setIsLoadingAd(false);
-        // Если игрок закрыл рекламу досрочно без награды — просто снимаем паузу
+      },
+      () => {
+        setIsLoadingAd(false);
         if (useGameStore.getState().isEmergencyAdOpen) {
           declineEmergencyStrike();
         }
       }
-    });
+    );
   };
+
 
   return (
     <div className={styles.emergency_overlay}>
       <div className={styles.emergency_card}>
-        <div className={styles.emergency_badge}>ТРЕВОГА // УГРОЗА ПРОРЫВА ПЕРИМЕТРА</div>
-        <h2 className={styles.emergency_title}>ВРАГ У СТЕН БАЗЫ!</h2>
+        <div className={styles.emergency_badge}>{translate(lang, 'modals.emergencyBadge')}</div>
+        <h2 className={styles.emergency_title}>{translate(lang, 'modals.emergencyTitle')}</h2>
         <p className={styles.emergency_desc}>
-          Орбитальное командование готово нанести экстренный ракетный удар прямо с турели Базы по ближайшему скоплению роя.
+          {translate(lang, 'modals.emergencyDesc')}
         </p>
 
         <div className={styles.emergency_specs}>
-          <span>УРОН УДАРА: <b>10000 HP</b></span>
-          <span>РАДИУС: <b>65</b></span>
+          <span>{translate(lang, 'modals.strikeDamage')} <b>10000 HP</b></span>
+          <span>{translate(lang, 'modals.radius')} <b>65</b></span>
         </div>
 
         <div className={styles.emergency_actions}>
@@ -51,7 +54,7 @@ export const EmergencyStrikeModal = () => {
             onClick={handleWatchAd}
             className={styles.emergency_watch_btn}
           >
-            {isLoadingAd ? 'ЗАГРУЗКА ТРАНСЛЯЦИИ...' : '▶ СМОТРЕТЬ РЕКЛАМУ И НАНЕСТИ УДАР'}
+            {isLoadingAd ? translate(lang, 'modals.loadingStream') : translate(lang, 'modals.watchAdStrike')}
           </button>
 
           <button
@@ -60,7 +63,7 @@ export const EmergencyStrikeModal = () => {
             onClick={declineEmergencyStrike}
             className={styles.emergency_skip_btn}
           >
-            ОТКЛОНИТЬ
+            {translate(lang, 'modals.decline')}
           </button>
         </div>
       </div>
