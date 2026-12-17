@@ -25,27 +25,34 @@ class CrazyGamesAdapter {
     if (window.CrazyGames && window.CrazyGames.SDK) {
       try {
         await window.CrazyGames.SDK.init();
-        this.sdk = window.CrazyGames.SDK;
-        this.isAvailable = true;
-        // ... остальной ваш код без изменений
+        const env = window.CrazyGames.SDK.environment;
 
+        // Активируем CrazyGames SDK только на портале CrazyGames или в его QA Tool
+        if (env && env !== 'disabled') {
+          this.sdk = window.CrazyGames.SDK;
+          this.isAvailable = true;
 
-        // Поддержка системного отключения звука от CrazyGames (muteAudio)
-        const applySdkAudioSetting = (settings) => {
-          if (settings && typeof settings.muteAudio === 'boolean') {
-            if (settings.muteAudio && !soundManager.isMuted) {
-              soundManager.toggleMute();
-            } else if (!settings.muteAudio && soundManager.isMuted) {
-              soundManager.toggleMute();
+          // Поддержка системного отключения звука от CrazyGames (muteAudio)
+          const applySdkAudioSetting = (settings) => {
+            if (settings && typeof settings.muteAudio === 'boolean') {
+              if (settings.muteAudio && !soundManager.isMuted) {
+                soundManager.toggleMute();
+              } else if (!settings.muteAudio && soundManager.isMuted) {
+                soundManager.toggleMute();
+              }
             }
-          }
-        };
+          };
 
-        applySdkAudioSetting(this.sdk.game.settings);
-        this.sdk.game.addSettingsChangeListener(applySdkAudioSetting);
+          applySdkAudioSetting(this.sdk.game.settings);
+          this.sdk.game.addSettingsChangeListener(applySdkAudioSetting);
 
-        console.log('CrazyGames SDK v3 initialized');
+          console.log('CrazyGames SDK v3 initialized, env:', env);
+        } else {
+          this.isAvailable = false;
+          console.log('CrazyGames SDK disabled on external host');
+        }
       } catch (err) {
+        this.isAvailable = false;
         console.warn('CrazyGames SDK init skipped (local/other platform):', err);
       }
     }

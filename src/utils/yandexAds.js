@@ -9,6 +9,11 @@ const isRunningInIframe = () => {
   }
 };
 
+const isTestHost = () => {
+  const host = window.location.hostname;
+  return host === 'localhost' || host === '127.0.0.1' || host.endsWith('github.io');
+};
+
 const withTimeout = (promise, ms = 3000) =>
   Promise.race([
     promise,
@@ -31,6 +36,10 @@ export const showFullscreenAd = async (onClose) => {
     return;
   }
 
+  if (isTestHost()) {
+    finish();
+    return;
+  }
 
   try {
     if (window.ysdk?.adv?.showFullscreenAdv) {
@@ -69,7 +78,6 @@ export const showRewardedAd = async (arg1, arg2) => {
     return;
   }
 
-
   let rewarded = false;
   let finished = false;
 
@@ -79,8 +87,8 @@ export const showRewardedAd = async (arg1, arg2) => {
     if (onClose) onClose(rewarded);
   };
 
-  // Локальный режим разработки (вне VK / Яндекс Игр): выдаём награду для теста механик
-  if (!isRunningInIframe() && !window.ysdk?.adv?.showRewardedVideo) {
+  // Локальный режим или тестовый стенд на GitHub Pages: выдаём награду для проверки механик
+  if ((!isRunningInIframe() || isTestHost()) && !window.ysdk?.adv?.showRewardedVideo) {
     setTimeout(() => {
       rewarded = true;
       if (onRewarded) onRewarded();
